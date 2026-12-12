@@ -89,15 +89,17 @@ canvas{display:block}
 .tb{position:absolute;border-radius:50%;background:rgba(12,8,20,.45);border:2px solid rgba(255,255,255,.55);display:flex;flex-direction:column;align-items:center;justify-content:center}
 .tb svg{width:52%;height:52%;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .tb.held{background:rgba(255,197,49,.5)!important;border-color:var(--acc);transform:scale(1.07)}
-#tFire{right:calc(5vw + env(safe-area-inset-right));bottom:11vh;width:96px;height:96px;background:rgba(255,60,60,.28)}
-#tScope{right:calc(5vw + 13px + env(safe-area-inset-right));bottom:calc(11vh + 112px);width:70px;height:70px}
-#tScope:after{content:"";position:absolute;bottom:-17px;left:50%;margin-left:-6px;border:6px solid transparent;border-top:8px solid rgba(255,255,255,.7)}
-#tJump{right:calc(5vw + 108px + env(safe-area-inset-right));bottom:9vh;width:62px;height:62px}
+#tFire{right:calc(5vw + env(safe-area-inset-right));bottom:calc(9vh + 92px);width:96px;height:96px;background:rgba(255,60,60,.28)}
+#tScope{right:calc(5vw + 13px + env(safe-area-inset-right));bottom:9vh;width:70px;height:70px}
+#tScope:after{content:"";position:absolute;top:-19px;left:50%;margin-left:-6px;border:6px solid transparent;border-bottom:8px solid rgba(255,255,255,.75)}
+#tCrouch{right:calc(5vw + 186px + env(safe-area-inset-right));bottom:calc(9vh + 72px);width:52px;height:52px}
+.tb.on{background:rgba(255,197,49,.35);border-color:var(--acc)}
+#tJump{right:calc(5vw + 100px + env(safe-area-inset-right));bottom:9vh;width:62px;height:62px}
 #tReload{right:calc(5vw + 186px + env(safe-area-inset-right));bottom:calc(9vh + 6px);width:52px;height:52px}
-#tSwap{right:calc(5vw + 100px + env(safe-area-inset-right));bottom:calc(11vh + 108px);width:52px;height:52px}
+#tSwap{right:calc(5vw + 108px + env(safe-area-inset-right));bottom:calc(9vh + 150px);width:52px;height:52px}
 #tFire2{left:calc(5vw + 4px);bottom:calc(9vh + 150px);width:60px;height:60px;background:rgba(255,60,60,.22)}
 @media (max-height:520px){#menuCard{width:min(780px,96vw);display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}#menu h1{grid-column:1/-1;font-size:36px}#menu h1 br{display:none}#sub,#status{grid-column:1/-1}#sub{font-size:13px;margin:0}.panel{padding:7px 9px}.btn{padding:10px 14px;font-size:17px}#name{padding:6px 8px;font-size:16px}.seg{padding:7px 4px;font-size:13px}}
-@media (pointer:coarse){#ammo{bottom:calc(11vh + 200px);right:calc(4vw + env(safe-area-inset-right))}#ammo .n{font-size:28px}#bottom{bottom:calc(6px + env(safe-area-inset-bottom))}#feed{right:calc(10px + env(safe-area-inset-right));top:calc(52px + env(safe-area-inset-top))}#mmWrap{width:110px;height:110px}#mode{top:calc(124px + env(safe-area-inset-top))}}
+@media (pointer:coarse){#ammo{bottom:calc(9vh + 205px);right:calc(4vw + env(safe-area-inset-right))}#ammo .n{font-size:28px}#bottom{bottom:calc(6px + env(safe-area-inset-bottom))}#feed{right:calc(10px + env(safe-area-inset-right));top:calc(52px + env(safe-area-inset-top))}#mmWrap{width:110px;height:110px}#mode{top:calc(124px + env(safe-area-inset-top))}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
 <script src="./vendor/mqtt.min.js"></script>
@@ -106,7 +108,7 @@ canvas{display:block}
 <div id="menu">
   <div id="menuCard">
     <h1>Puppet<br><span>Brawl</span></h1>
-    <p id="sub">Mullet-powered soldiers · 3 floors · up to 8 players</p>
+    <p id="sub">Felt puppets with mullets · tropical beach houses · up to 8 players</p>
     <div class="panel"><div class="lbl">Call sign</div><input id="name" maxlength="12" placeholder="Your name"></div>
     <div class="panel" id="modeRows"><div class="lbl">Mode</div>
       <div class="row"><button class="seg on" data-teams="0">Free for all</button><button class="seg" data-teams="1">Red vs Blue</button></div>
@@ -136,13 +138,14 @@ canvas{display:block}
   <div id="ammo"></div>
 </div>
 <div id="topbtns"><button id="bInvite2">📱 Invite</button><button id="bClass2">Loadout</button><button id="bBoard">☰</button></div>
-<div id="help">WASD move · Shift sprint · Click shoot · Right-click aim · Space jump/jetpack · Q swap · R reload · C loadout · Tab scores</div>
+<div id="help">WASD move · Shift sprint · Click shoot · Right-click aim · Space jump/jetpack · Q swap · R reload · C crouch (slide while sprinting) · L loadout · Tab scores</div>
 <div id="touch">
   <div id="stick"><div id="knob"></div></div>
   <div class="tb" id="tFire"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></div>
   <div class="tb" id="tScope"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5"/><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/></svg></div>
   <div class="tb" id="tJump"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/><path d="M5 20l7-7 7 7" opacity=".5"/></svg></div>
   <div class="tb" id="tReload"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></div>
+  <div class="tb" id="tCrouch"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.2"/><path d="M12 8l-2 5 5 1 1 6M10 13l-4 2-1 5"/></svg></div>
   <div class="tb" id="tSwap"><svg viewBox="0 0 24 24"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg></div>
   <div class="tb" id="tFire2"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></div>
 </div>
