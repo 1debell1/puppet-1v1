@@ -51,7 +51,17 @@ canvas{display:block}
 .pill.me{border-color:var(--acc)}.pill.red{border-color:#ff4d4d}.pill.blue{border-color:#4d9dff}
 .pill.tgt{min-width:46px;font-size:14px;display:flex;flex-direction:column;justify-content:center;opacity:.9;border-color:transparent}
 #board{position:absolute;top:calc(56px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));font-size:13px;background:var(--glass);padding:6px 10px;border-radius:4px;min-width:150px;display:none}
-#board div{display:flex;justify-content:space-between;gap:12px;padding:1px 0}
+#board{min-width:230px}
+#board div{display:grid;grid-template-columns:18px 1fr 52px 26px 26px;gap:6px;padding:2px 0;text-align:right}
+#board div span:nth-child(2){text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#board div.hd{opacity:.65;font-size:11px;letter-spacing:1px}
+#board div.mine{font-weight:bold;background:rgba(255,197,49,.12)}
+#pts{position:fixed;left:50%;top:58%;transform:translate(-50%,0);z-index:6;pointer-events:none;text-align:center;opacity:0;font-weight:900;color:#ffd23f;text-shadow:0 2px 6px #000a;font-size:30px;letter-spacing:1px}
+#pts .sub{font-size:14px;color:#fff;letter-spacing:2px;font-weight:700}
+#pts.pop{animation:ptsPop 1.5s ease-out forwards}
+@keyframes ptsPop{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}12%{opacity:1;transform:translate(-50%,0) scale(1.15)}22%{transform:translate(-50%,0) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-26px)}}
+#myPts{position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:12px;letter-spacing:2px;font-weight:bold;color:#ffd23f;text-shadow:0 1px 3px #000}
+#nowPlaying{position:fixed;left:50%;bottom:calc(36px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;font-size:12px;letter-spacing:1px;opacity:0;transition:opacity .8s;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000}
 #feed{position:absolute;top:calc(56px + env(safe-area-inset-top));right:calc(170px + env(safe-area-inset-right));font-size:13px;text-align:right;display:flex;flex-direction:column;gap:3px;align-items:flex-end}
 #feed div{background:var(--glass);padding:2px 8px;border-radius:2px}
 #big{position:absolute;top:27%;left:0;right:0;text-align:center;font-size:clamp(24px,5vw,44px);font-weight:bold;text-transform:uppercase;letter-spacing:2px}
@@ -132,12 +142,14 @@ canvas{display:block}
   <div id="scope"><i style="left:50%;top:13vh;bottom:13vh;width:2px"></i><i style="top:50%;left:calc(50% - 37vmin);right:calc(50% - 37vmin);height:2px"></i><i style="left:calc(50% - 3px);top:calc(50% - 3px);width:6px;height:6px;border-radius:50%;background:#ff2d55"></i></div>
   <div id="cross"><i class="c"></i><i id="cxT" style="width:2px;height:9px;left:-1px"></i><i id="cxB" style="width:2px;height:9px;left:-1px"></i><i id="cxL" style="height:2px;width:9px;top:-1px"></i><i id="cxR" style="height:2px;width:9px;top:-1px"></i></div>
   <div id="hit" style="color:#fff"></div>
+  <div id="myPts">0 PTS</div>
   <div id="mmWrap"><canvas id="minimap" width="256" height="256"></canvas></div><div id="mode"></div>
   <div id="score"></div><div id="board"></div><div id="feed"></div><div id="big"></div><div id="camoToast"></div><div id="jet"></div>
   <div id="bottom"><div id="streak"></div><div id="hpRow"><span id="hpNum">100</span><div id="hpwrap"><div id="hp"></div></div></div></div>
   <div id="ammo"></div>
 </div>
-<div id="topbtns"><button id="bInvite2">📱 Invite</button><button id="bClass2">Loadout</button><button id="bBoard">☰</button></div>
+<div id="topbtns"><button id="bInvite2">📱 Invite</button><button id="bClass2">Loadout</button><button id="bMusic">♪</button><button id="bBoard">☰</button></div>
+<div id="pts"></div><div id="nowPlaying"></div>
 <div id="help">WASD move · Shift sprint · Click shoot · Right-click aim · Space jump/jetpack · Q swap · R reload · C crouch (slide while sprinting) · L loadout · Tab scores</div>
 <div id="touch">
   <div id="stick"><div id="knob"></div></div>
