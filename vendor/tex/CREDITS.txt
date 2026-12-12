@@ -1,0 +1,5 @@
+Photo textures in this folder come from ambientCG (https://ambientcg.com), released under CC0 1.0 (public domain).
+Resized, recoloured and compressed for this game. Sources:
+sand Ground059, road Road006, siding WoodFloor039, deck WoodFloor041, floor WoodFloor044, wood Wood044, crate WoodFloor042,
+concrete Concrete034, aggregate Concrete040, plaster Plaster002, paint Paint004, stonewall Bricks024, rock Rock038, bark Bark012,
+hedge Grass002, steel Metal032, brushed Metal009, polymer Paint005, cloth Fabric036, denim Fabric039, fuzz Fabric031.
