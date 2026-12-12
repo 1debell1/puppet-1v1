@@ -4,75 +4,88 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta property="og:title" content="Puppet Brawl 1v1">
-<meta property="og:description" content="You've been challenged to a puppet 1v1. Tap to join!">
+<meta name="theme-color" content="#2a1052">
+<meta property="og:title" content="Puppet Brawl">
+<meta property="og:description" content="You've been challenged to Puppet Brawl. Tap to join the match!">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧸</text></svg>">
-<title>Puppet Brawl 1v1</title>
+<title>Puppet Brawl</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-html,body{margin:0;height:100%;overflow:hidden;background:#7ec8ff;font-family:"Trebuchet MS",system-ui,sans-serif;touch-action:none;overscroll-behavior:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a1052;font-family:"Trebuchet MS",system-ui,sans-serif;touch-action:none;overscroll-behavior:none}
 canvas{display:block}
-#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 30%,#ffd86b,#ff7a59 60%,#7a3cff);z-index:20;padding:20px;text-align:center;color:#fff}
-#menu h1{font-size:clamp(38px,9vw,76px);margin:0;letter-spacing:2px;text-shadow:4px 4px 0 #3a1a6b,-2px -2px 0 #3a1a6b;transform:rotate(-3deg)}
-#menu p{margin:0;font-size:18px;text-shadow:2px 2px 0 #3a1a6b;max-width:520px}
-.btn{font:inherit;font-weight:bold;font-size:22px;padding:14px 28px;border-radius:18px;border:4px solid #3a1a6b;background:#fff;color:#3a1a6b;box-shadow:0 6px 0 #3a1a6b;cursor:pointer;min-width:240px}
-.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #3a1a6b}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:linear-gradient(180deg,#1b0b3a 0%,#4a1d7a 45%,#c94f8a 80%,#ff9a5c 100%);z-index:20;padding:16px;text-align:center;color:#fff;overflow-y:auto}
+#menu h1{font-size:clamp(40px,10vw,84px);margin:0;letter-spacing:3px;font-style:italic;background:linear-gradient(#fff,#ffd1f2 55%,#ff7ad9);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(4px 4px 0 #1b0b3a);transform:rotate(-2deg)}
+#menu p{margin:0;font-size:17px;text-shadow:2px 2px 0 #1b0b3a;max-width:520px}
+.btn{font:inherit;font-weight:bold;font-size:20px;padding:12px 26px;border-radius:16px;border:3px solid #1b0b3a;background:#fff;color:#1b0b3a;box-shadow:0 5px 0 #1b0b3a;cursor:pointer;min-width:240px}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #1b0b3a}
 .btn.green{background:#5df07a}.btn.yellow{background:#ffe14d}
-#status{font-size:17px;min-height:24px;text-shadow:2px 2px 0 #3a1a6b}
-#codebox{display:none;background:#fff3;padding:10px 16px;border-radius:14px;font-size:16px;word-break:break-all;max-width:90vw}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.seg{font:inherit;font-weight:bold;font-size:15px;padding:8px 14px;border-radius:12px;border:3px solid #1b0b3a;background:#ffffff55;color:#fff;text-shadow:1px 1px 0 #1b0b3a;cursor:pointer}
+.seg.on{background:#fff;color:#1b0b3a;text-shadow:none}
+#name{font:inherit;font-size:18px;padding:8px 12px;border-radius:12px;border:3px solid #1b0b3a;text-align:center;width:230px;user-select:text;-webkit-user-select:text}
+#status{font-size:16px;min-height:22px;text-shadow:2px 2px 0 #1b0b3a;max-width:90vw;word-break:break-all}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5;display:none;color:#fff;text-shadow:2px 2px 0 #000}
 #cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px}
-#cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 0 1.5px #000}
+#cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 0 1.5px #0008}
 #cross:before{left:12px;top:2px;width:2px;height:22px}#cross:after{top:12px;left:2px;height:2px;width:22px}
-#hit{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;opacity:0;font-size:40px;line-height:40px;text-align:center;color:#ff3b3b;transition:opacity .15s}
-#scope{position:absolute;inset:0;display:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 34vmin,#000 34.4vmin)}
-#scope:before{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:#000}
-#scope:after{content:"";position:absolute;top:50%;left:0;right:0;height:2px;background:#000}
-#score{position:absolute;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:26px;font-weight:bold;background:#0006;padding:4px 18px;border-radius:14px;white-space:nowrap}
-#hpwrap{position:absolute;left:16px;bottom:16px;width:190px;height:22px;border:3px solid #000;border-radius:12px;background:#0007;overflow:hidden}
+#hit{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;opacity:0;font-size:44px;line-height:44px;text-align:center;color:#ff3b3b;transition:opacity .15s}
+#scope{position:absolute;inset:0;display:none;background:radial-gradient(circle at 50% 50%,rgba(120,200,255,.06) 0,rgba(120,200,255,.06) 37vmin,#000 37.4vmin)}
+#scope i{position:absolute;background:#000}
+#score{position:absolute;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:20px;font-weight:bold;background:#1b0b3acc;padding:5px 16px;border-radius:14px;white-space:nowrap;border:2px solid #ff7ad9}
+#board{position:absolute;top:calc(48px + env(safe-area-inset-top));right:10px;font-size:13px;background:#1b0b3a99;padding:6px 10px;border-radius:10px;min-width:130px;text-align:left}
+#board div{display:flex;justify-content:space-between;gap:12px}
+#hpwrap{position:absolute;left:16px;bottom:16px;width:190px;height:20px;border:3px solid #000;border-radius:12px;background:#0007;overflow:hidden}
 #hp{height:100%;width:100%;background:linear-gradient(#7dff8a,#21b33a)}
-#ammo{position:absolute;right:18px;bottom:14px;font-size:24px;font-weight:bold;text-align:right}
-#feed{position:absolute;top:56px;right:12px;font-size:16px;text-align:right}
-#big{position:absolute;top:34%;left:0;right:0;text-align:center;font-size:clamp(28px,7vw,56px);font-weight:bold}
-#dmg{position:absolute;inset:0;background:radial-gradient(transparent 50%,#f003);opacity:0;transition:opacity .3s}
+#ammo{position:absolute;right:18px;bottom:14px;font-size:20px;font-weight:bold;text-align:right}
+#streak{position:absolute;left:16px;bottom:44px;font-size:15px;font-weight:bold}
+#feed{position:absolute;top:calc(48px + env(safe-area-inset-top));left:10px;font-size:14px;text-align:left}
+#big{position:absolute;top:30%;left:0;right:0;text-align:center;font-size:clamp(26px,6vw,52px);font-weight:bold}
+#camoToast{position:absolute;top:44%;left:0;right:0;text-align:center;font-size:clamp(18px,4vw,30px);font-weight:bold;color:#9ff3ff}
+#dmg{position:absolute;inset:0;background:radial-gradient(transparent 50%,#f004);opacity:0;transition:opacity .3s}
 #touch{position:fixed;inset:0;z-index:6;display:none}
-#stick{position:absolute;left:4vw;bottom:6vh;width:130px;height:130px;border-radius:50%;background:#fff3;border:3px solid #fff8}
+#stick{position:absolute;left:4vw;bottom:6vh;width:130px;height:130px;border-radius:50%;background:#fff2;border:3px solid #fff8}
 #knob{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:#fffc}
-.tb{position:absolute;border-radius:50%;background:#fff4;border:3px solid #fffa;color:#fff;font-weight:bold;display:flex;align-items:center;justify-content:center;text-shadow:1px 1px 0 #000;font-size:15px}
-#tFire{right:5vw;bottom:20vh;width:92px;height:92px;background:#ff4d4d88;font-size:18px}
-#tScope{right:calc(5vw + 104px);bottom:24vh;width:66px;height:66px}
-#tJump{right:5vw;bottom:calc(20vh + 104px);width:62px;height:62px}
-#tSwap{right:calc(5vw + 96px);bottom:calc(24vh + 82px);width:58px;height:58px;font-size:13px}
-#tFire2{left:4vw;bottom:calc(6vh + 150px);width:64px;height:64px;background:#ff4d4d66;font-size:13px}
-#topbtns{position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;z-index:8;display:none;gap:6px}
-#topbtns button{font:inherit;font-weight:bold;font-size:14px;padding:7px 12px;border-radius:12px;border:3px solid #3a1a6b;background:#ffe14d;color:#3a1a6b}
+.tb{position:absolute;border-radius:50%;background:#fff3;border:3px solid #fffa;color:#fff;font-weight:bold;display:flex;align-items:center;justify-content:center;text-align:center;text-shadow:1px 1px 0 #000;font-size:14px;line-height:1.1}
+#tFire{right:5vw;bottom:18vh;width:100px;height:100px;background:#ff4d4d77;font-size:16px}
+#tScope{right:calc(5vw + 112px);bottom:22vh;width:64px;height:64px}
+#tJump{right:5vw;bottom:calc(18vh + 112px);width:60px;height:60px}
+#tSwap{right:calc(5vw + 100px);bottom:calc(22vh + 80px);width:56px;height:56px;font-size:12px}
+#tReload{right:calc(5vw + 180px);bottom:calc(22vh + 10px);width:50px;height:50px;font-size:11px}
+#tFire2{left:4vw;bottom:calc(6vh + 150px);width:62px;height:62px;background:#ff4d4d55;font-size:12px}
+#topbtns{position:fixed;bottom:calc(46px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:8;display:none;gap:6px}
+#topbtns button{font:inherit;font-weight:bold;font-size:14px;padding:7px 12px;border-radius:12px;border:3px solid #1b0b3a;background:#ffe14d;color:#1b0b3a}
 #help{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:5;color:#fff;font-size:13px;text-shadow:1px 1px 0 #000;display:none;pointer-events:none;white-space:nowrap}
 </style>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
 <script src="./vendor/peerjs.min.js"></script>
 </head>
 <body>
 <div id="menu">
-  <h1>PUPPET BRAWL 1v1</h1>
-  <p id="sub">Felt-and-string puppets. Real big guns. Two floors. One winner.</p>
+  <h1>PUPPET BRAWL</h1>
+  <p id="sub">Felt-and-string soldiers. Three floors of purple chaos. Up to 8 players.</p>
+  <input id="name" maxlength="12" placeholder="Your name">
+  <div id="modeRows">
+    <div class="row"><button class="seg on" data-teams="0">Free for all</button><button class="seg" data-teams="1">Red vs Blue</button></div>
+    <div class="row" style="margin-top:8px"><button class="seg on" data-target="10">First to 10</button><button class="seg" data-target="30">First to 30</button></div>
+  </div>
   <button class="btn green" id="bHost">Make a match</button>
   <button class="btn yellow" id="bInvite" style="display:none">📱 Text the invite</button>
-  <div id="codebox"></div>
   <button class="btn" id="bJoin" style="display:none">Join match</button>
-  <button class="btn" id="bSolo">Practice alone</button>
+  <button class="btn" id="bSolo">Practice vs bots</button>
   <div id="status"></div>
 </div>
 <div id="hud">
-  <div id="dmg"></div><div id="scope"></div><div id="cross"></div><div id="hit">✕</div>
-  <div id="score">YOU 0 – 0 THEM</div><div id="feed"></div><div id="big"></div>
-  <div id="hpwrap"><div id="hp"></div></div><div id="ammo"></div>
+  <div id="dmg"></div><div id="scope"><i style="left:50%;top:13vh;bottom:13vh;width:2px"></i><i style="top:50%;left:calc(50% - 37vmin);right:calc(50% - 37vmin);height:2px"></i><i style="left:calc(50% - 3px);top:calc(50% - 3px);width:6px;height:6px;border-radius:50%;background:#ff2d55"></i></div>
+  <div id="cross"></div><div id="hit">✕</div>
+  <div id="score"></div><div id="board"></div><div id="feed"></div><div id="big"></div><div id="camoToast"></div>
+  <div id="streak"></div><div id="hpwrap"><div id="hp"></div></div><div id="ammo"></div>
 </div>
-<div id="topbtns"><button id="bInvite2">📱 Invite</button></div>
-<div id="help">WASD move · Mouse aim · Click shoot · Right-click scope · Space jump · Q swap gun · R reload</div>
+<div id="topbtns"><button id="bInvite2">📱 Invite more</button></div>
+<div id="help">WASD move · Mouse aim · Click shoot · Right-click scope · Space jump · Q swap · R reload · Tab scores</div>
 <div id="touch">
   <div id="stick"><div id="knob"></div></div>
   <div class="tb" id="tFire">FIRE</div><div class="tb" id="tScope">SCOPE</div>
-  <div class="tb" id="tJump">JUMP</div><div class="tb" id="tSwap">SWAP</div><div class="tb" id="tFire2">FIRE</div>
+  <div class="tb" id="tJump">JUMP</div><div class="tb" id="tSwap">SWAP</div><div class="tb" id="tReload">RELOAD</div><div class="tb" id="tFire2">FIRE</div>
 </div>
 <script type="module" src="./game.js"></script>
 </body>
