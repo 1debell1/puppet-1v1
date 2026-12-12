@@ -303,78 +303,121 @@ function nameSprite(text, team) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true, transparent: true })); s.scale.set(1.6, 0.4, 1); s.renderOrder = 20; return s;
 }
-function makePuppet(idx, name) {
+const HAIR = [0x5a3418, 0x2b1a0e, 0xc98a3c, 0x111111, 0x8a4a22, 0xe0c070];
+function makePuppet(idx, name) { // original stylized soldier with a mullet
   const team = idx % 2;
   const root = new THREE.Group();
   const [col, col2] = TEAMCOL[team];
-  const skin = SKINS[idx % SKINS.length];
-  const body = new THREE.Group(); root.add(body);
-  const S_ = (r, m, ws = 24, hs = 18) => new THREE.Mesh(new THREE.SphereGeometry(r, ws, hs), m);
-  const Cy = (r1, r2, h, m) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 18), m);
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.42, 8, 18), felt(col)); torso.position.y = 0.96; body.add(torso);
-  const vest = Cy(0.335, 0.32, 0.38, M(0x4d5a32, 0.85, 0)); vest.position.y = 1.0; body.add(vest);
-  for (const sx of [-1, 1]) { const p = new THREE.Mesh(B(0.12, 0.12, 0.06), M(0x3c4727, 0.9, 0)); p.position.set(sx * 0.13, 0.98, -0.33); body.add(p); }
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.035, 8, 24), M(0x2a1d12, 0.6, 0.1)); belt.rotation.x = Math.PI / 2; belt.position.y = 0.76; body.add(belt);
-  const buckle = new THREE.Mesh(B(0.09, 0.07, 0.03), BRASS); buckle.position.set(0, 0.76, -0.33); body.add(buckle);
-  const head = new THREE.Group(); head.position.y = 1.56; body.add(head);
-  head.add(S_(0.3, felt(skin, 0xffe0d0)));
+  const skinM = M(SKINS[idx % SKINS.length], 0.6, 0);
+  const hairM = M(HAIR[idx % HAIR.length], 0.85, 0);
+  const shirtM = felt(col), shirtDark = felt(col), pantsM = M(0x3a4428, 0.9, 0), bootM = M(0x221810, 0.55, 0.05), vestM = M(0x4a5530, 0.8, 0.05), gloveM = M(0x1d1d1d, 0.8, 0);
+  const Cy = (r1, r2, h, m, s = 14) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, s), m);
+  const Sp = (r, m, w = 18, h = 14) => new THREE.Mesh(new THREE.SphereGeometry(r, w, h), m);
+  const Cap = (r, l, m) => new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 6, 14), m);
+  // rig: hips -> spine -> chest -> neck/head + shoulders ; hips -> legs
+  const hips = new THREE.Group(); hips.position.y = 0.95; root.add(hips);
+  const pelvis = Cap(0.17, 0.12, pantsM); pelvis.rotation.z = Math.PI / 2; hips.add(pelvis);
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.03, 8, 22), M(0x2a1d12, 0.6, 0.1)); belt.rotation.x = Math.PI / 2; belt.position.y = 0.08; belt.scale.z = 0.75; hips.add(belt);
+  const spine = new THREE.Group(); spine.position.y = 0.1; hips.add(spine);
+  const torso = Cap(0.2, 0.3, shirtM); torso.position.y = 0.26; torso.scale.set(1.15, 1, 0.8); spine.add(torso);
+  const vest = Cap(0.215, 0.2, vestM); vest.position.y = 0.3; vest.scale.set(1.15, 1, 0.85); spine.add(vest);
+  for (const sx of [-1, 1]) { const p = new THREE.Mesh(B(0.11, 0.12, 0.05), M(0x3a4425, 0.9, 0)); p.position.set(sx * 0.1, 0.28, -0.19); spine.add(p); }
+  const badge = new THREE.Mesh(B(0.08, 0.05, 0.02), M(col, 0.4, 0.2, { emissive: col, emissiveIntensity: 0.3 })); badge.position.set(-0.1, 0.42, -0.19); spine.add(badge);
+  // neck + head
+  const neck = Cy(0.065, 0.075, 0.12, skinM); neck.position.y = 0.6; spine.add(neck);
+  const head = new THREE.Group(); head.position.y = 0.78; spine.add(head);
+  const skull = Sp(0.15, skinM, 22, 18); skull.scale.set(1, 1.12, 1.05); head.add(skull);
+  const jaw = Sp(0.12, skinM); jaw.position.set(0, -0.07, -0.03); jaw.scale.set(1, 0.8, 1); head.add(jaw);
   for (const sx of [-1, 1]) {
-    const e = Cy(0.085, 0.085, 0.035, M(0xf8f8f8, 0.25, 0)); e.rotation.x = Math.PI / 2; e.position.set(sx * 0.11, 0.05, -0.275); head.add(e);
-    const p = Cy(0.042, 0.042, 0.04, M(0x0d0d0d, 0.15, 0)); p.rotation.x = Math.PI / 2; p.position.set(sx * 0.11, 0.05, -0.29); head.add(p);
-    for (const hx of [-0.012, 0.012]) { const h = S_(0.008, M(0xffffff, 0.3, 0), 6, 4); h.position.set(sx * 0.11 + hx, 0.05, -0.312); head.add(h); }
-    const brow = new THREE.Mesh(B(0.11, 0.025, 0.03), felt(0x2a1a10)); brow.position.set(sx * 0.11, 0.155, -0.27); brow.rotation.z = sx * -0.25; head.add(brow);
+    const eye = Sp(0.026, M(0xffffff, 0.2, 0), 10, 8); eye.position.set(sx * 0.055, 0.02, -0.135); head.add(eye);
+    const iris = Sp(0.014, M(0x2a3a5a, 0.1, 0), 8, 6); iris.position.set(sx * 0.055, 0.02, -0.158); head.add(iris);
+    const brow = new THREE.Mesh(B(0.06, 0.014, 0.02), hairM); brow.position.set(sx * 0.055, 0.065, -0.145); brow.rotation.z = sx * -0.15; head.add(brow);
+    const ear = Sp(0.032, skinM, 8, 6); ear.position.set(sx * 0.15, 0.0, 0); ear.scale.set(0.5, 1, 0.8); head.add(ear);
   }
-  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.013, 6, 14, Math.PI), M(0x4a0e0e, 0.7, 0)); mouth.rotation.z = Math.PI; mouth.position.set(0, -0.1, -0.272); head.add(mouth);
-  const nose = S_(0.055, felt(team ? 0xff9a3c : 0xff6fa5)); nose.position.set(0, -0.015, -0.3); head.add(nose);
-  const helm = new THREE.Mesh(new THREE.SphereGeometry(0.335, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), M(0x4b5a2c, 0.75, 0.15)); helm.position.y = 0.06; helm.scale.set(1, 0.9, 1.05); head.add(helm);
-  const brim = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.028, 8, 28), M(0x3b4823, 0.8, 0.1)); brim.rotation.x = Math.PI / 2; brim.position.y = 0.06; head.add(brim);
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.03, 8, 28), felt(col)); band.rotation.x = Math.PI / 2; band.position.y = 0.15; head.add(band);
-  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.012, 6, 20, Math.PI), M(0x2a1d12, 0.7, 0)); strap.rotation.y = Math.PI / 2; strap.rotation.z = Math.PI; strap.position.y = 0.06; head.add(strap);
-  for (let i = 0; i < 7; i++) { const t = S_(0.05, felt(team ? 0xffe14d : 0x8a3cff), 10, 8); const a = Math.PI * 0.25 + i * 0.4; t.position.set(Math.cos(a) * 0.3, -0.03, Math.sin(a) * 0.3); head.add(t); }
-  const arms = new THREE.Group(); arms.position.y = 1.18; body.add(arms);
-  const armR = Cy(0.07, 0.065, 0.5, felt(col2)); armR.rotation.x = Math.PI / 2.3; armR.position.set(0.25, -0.08, -0.22); arms.add(armR);
-  const armL = Cy(0.07, 0.065, 0.62, felt(col2)); armL.rotation.set(Math.PI / 2.2, 0, -0.5); armL.position.set(-0.1, -0.08, -0.36); arms.add(armL);
-  const glove = M(0x222222, 0.8, 0);
-  const hR = S_(0.085, glove, 12, 10); hR.position.set(0.18, -0.15, -0.45); arms.add(hR);
-  const hL = S_(0.085, glove, 12, 10); hL.position.set(0.02, -0.12, -0.7); arms.add(hL);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.06, 8), skinM); nose.rotation.x = -Math.PI / 2; nose.position.set(0, -0.01, -0.165); head.add(nose);
+  const mouth = new THREE.Mesh(B(0.06, 0.01, 0.01), M(0x5a1e1e, 0.6, 0)); mouth.position.set(0, -0.075, -0.148); head.add(mouth);
+  const stache = new THREE.Mesh(B(0.08, 0.018, 0.02), hairM); stache.position.set(0, -0.05, -0.155); if (idx % 3 === 0) head.add(stache);
+  // the mullet: short on top, tight on the sides, long in the back
+  const top = new THREE.Mesh(new THREE.SphereGeometry(0.162, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), hairM); top.position.y = 0.035; top.scale.set(1.02, 1.0, 1.08); head.add(top);
+  const fringe = new THREE.Mesh(B(0.22, 0.05, 0.06), hairM); fringe.position.set(0, 0.11, -0.12); fringe.rotation.x = 0.35; head.add(fringe);
+  for (let i = 0; i < 4; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 6), hairM); sp.position.set(-0.06 + i * 0.04, 0.2, -0.02 + (i % 2) * 0.03); sp.rotation.x = -0.4; head.add(sp); }
+  for (const sx of [-1, 1]) { const sb = new THREE.Mesh(B(0.02, 0.08, 0.04), hairM); sb.position.set(sx * 0.148, -0.01, -0.04); head.add(sb); }
+  const back = new THREE.Group(); back.position.set(0, 0.0, 0.1); head.add(back);
+  const flow = Cap(0.1, 0.16, hairM); flow.position.set(0, -0.1, 0.03); flow.scale.set(1.25, 1, 0.55); flow.rotation.x = 0.25; back.add(flow);
+  for (let i = 0; i < 5; i++) { const tip = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 6), hairM); tip.position.set(-0.08 + i * 0.04, -0.26, 0.07); tip.rotation.x = Math.PI + 0.3; back.add(tip); }
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.157, 0.017, 6, 26), M(col, 0.6, 0)); band.rotation.x = Math.PI / 2 + 0.12; band.position.y = 0.06; head.add(band);
+  const tail = new THREE.Mesh(B(0.03, 0.12, 0.012), M(col, 0.6, 0)); tail.position.set(0.04, 0.0, 0.165); tail.rotation.z = 0.3; head.add(tail);
+  // arms holding the gun (shoulder group follows aim pitch)
+  const arms = new THREE.Group(); arms.position.y = 0.5; spine.add(arms);
+  for (const sx of [-1, 1]) { const sh = Sp(0.085, shirtDark); sh.position.set(sx * 0.24, 0, 0); arms.add(sh); }
+  const limb = (from, to, r, m) => { const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to); const L = a.distanceTo(b); const c = Cap(r, Math.max(0.01, L - r * 2), m); c.position.copy(a).lerp(b, 0.5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); arms.add(c); return c; };
+  limb([0.24, 0, 0], [0.22, -0.2, -0.16], 0.065, shirtDark); limb([0.22, -0.2, -0.16], [0.12, -0.15, -0.36], 0.055, skinM);
+  limb([-0.24, 0, 0], [-0.16, -0.17, -0.25], 0.065, shirtDark); limb([-0.16, -0.17, -0.25], [0.05, -0.1, -0.58], 0.055, skinM);
+  const hR = Sp(0.05, gloveM, 10, 8); hR.position.set(0.12, -0.15, -0.38); arms.add(hR);
+  const hL = Sp(0.05, gloveM, 10, 8); hL.position.set(0.05, -0.1, -0.6); arms.add(hL);
   const guns = [makeGun(0), makeGun(1)];
-  for (const g of guns) { g.position.set(0.12, -0.08, -0.5); arms.add(g); }
+  for (const g of guns) { g.position.set(0.1, -0.1, -0.45); g.scale.setScalar(0.85); arms.add(g); }
   guns[0].visible = false;
+  // legs with knees
   const legs = [];
   for (const sx of [-1, 1]) {
-    const hip = new THREE.Group(); hip.position.set(sx * 0.14, 0.62, 0); body.add(hip);
-    const leg = Cy(0.08, 0.07, 0.5, M(0x3d4826, 0.9, 0)); leg.position.y = -0.27; hip.add(leg);
-    const boot = new THREE.Mesh(B(0.16, 0.12, 0.3), M(0x2a1a10, 0.6, 0.05)); boot.position.set(0, -0.55, -0.05); hip.add(boot);
-    legs.push(hip);
+    const hip = new THREE.Group(); hip.position.set(sx * 0.11, -0.02, 0); hips.add(hip);
+    const thigh = Cap(0.085, 0.3, pantsM); thigh.position.y = -0.22; hip.add(thigh);
+    const knee = new THREE.Group(); knee.position.y = -0.45; hip.add(knee);
+    const pad = Sp(0.06, M(0x2d3520, 0.8, 0), 10, 8); pad.position.set(0, 0, -0.05); pad.scale.z = 0.6; knee.add(pad);
+    const shin = Cap(0.07, 0.3, pantsM); shin.position.y = -0.21; knee.add(shin);
+    const boot = new THREE.Mesh(B(0.13, 0.1, 0.27), bootM); boot.position.set(0, -0.44, -0.05); knee.add(boot);
+    legs.push({ hip, knee });
   }
-  const ctrl = new THREE.Group(); ctrl.position.y = 3.1; root.add(ctrl);
-  const wood = M(0x9b6b3a, 0.65, 0);
-  ctrl.add(new THREE.Mesh(B(0.9, 0.07, 0.07), wood)); ctrl.add(new THREE.Mesh(B(0.07, 0.07, 0.7), wood));
-  const strGeo = new THREE.BufferGeometry(); strGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(30), 3));
-  const strings = new THREE.LineSegments(strGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 })); strings.frustumCulled = false; root.add(strings);
-  const tag = nameSprite(name || 'Puppet', team); tag.position.y = 3.55; root.add(tag);
+  const tag = nameSprite(name || 'Soldier', team); tag.position.y = 2.15; root.add(tag);
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-  const hitHead = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 6), hitMat); hitHead.position.y = 1.58; hitHead.userData.zone = 'head'; root.add(hitHead);
-  const hitBody = new THREE.Mesh(B(0.75, 0.75, 0.6), hitMat); hitBody.position.y = 0.98; hitBody.userData.zone = 'body'; root.add(hitBody);
-  const hitLegs = new THREE.Mesh(B(0.6, 0.62, 0.5), hitMat); hitLegs.position.y = 0.31; hitLegs.userData.zone = 'legs'; root.add(hitLegs);
-  root.traverse(o => { if (o.isMesh && o.material !== hitMat) { o.castShadow = true; } });
-  const tmp = new THREE.Vector3();
-  const bars = [[-0.42, 0, 0], [0.42, 0, 0], [0, 0, 0], [0, 0, -0.33], [0, 0, 0.33]];
+  const hitHead = new THREE.Mesh(new THREE.SphereGeometry(0.21, 8, 6), hitMat); hitHead.position.y = 1.83; hitHead.userData.zone = 'head'; root.add(hitHead);
+  const hitBody = new THREE.Mesh(B(0.6, 0.72, 0.42), hitMat); hitBody.position.y = 1.3; hitBody.userData.zone = 'body'; root.add(hitBody);
+  const hitLegs = new THREE.Mesh(B(0.45, 0.95, 0.36), hitMat); hitLegs.position.y = 0.47; hitLegs.userData.zone = 'legs'; root.add(hitLegs);
+  root.traverse(o => { if (o.isMesh && o.material !== hitMat) o.castShadow = true; });
+  const st = { phase: 0, death: 0, land: 0 };
   return {
-    root, body, head, arms, legs, guns, ctrl, tag, hitboxes: [hitHead, hitBody, hitLegs], phase: 0,
+    root, head, arms, guns, tag, hitboxes: [hitHead, hitBody, hitLegs],
     setGun(i) { guns[0].visible = i === 0; guns[1].visible = i === 1; },
     setCamo(l) { setGunCamo(guns[0], l); setGunCamo(guns[1], l); },
-    animate(dt, speed, t) {
-      this.phase += dt * speed * 2.2;
-      const k = Math.min(1, speed / 4), sw = Math.sin(this.phase) * k * 0.7;
-      legs[0].rotation.x = sw; legs[1].rotation.x = -sw;
-      body.position.y = Math.abs(Math.sin(this.phase)) * 0.08 * k + Math.sin(t * 2) * 0.02;
-      ctrl.rotation.z = Math.sin(t * 1.3) * 0.12 + sw * 0.1; ctrl.rotation.x = Math.cos(t * 1.1) * 0.08;
-      ctrl.position.y = 3.1 + Math.sin(t * 2) * 0.05;
-      const pos = strGeo.attributes.position.array, by = body.position.y;
-      const ends = [[-0.35, 1.0 + by, -0.3], [0.35, 1.0 + by, -0.3], [0, 1.88 + by, -0.05], [-0.14, 0.4 + by, 0], [0.14, 0.4 + by, 0]];
-      for (let i = 0; i < 5; i++) { tmp.set(...bars[i]).applyEuler(ctrl.rotation).add(ctrl.position); pos.set([tmp.x, tmp.y, tmp.z, ...ends[i]], i * 6); }
-      strGeo.attributes.position.needsUpdate = true;
+    // speed: m/s, fwd: -1..1 (backpedal/forward), side: -1..1, air: vertical speed or 0 on ground, dead: bool
+    animate(dt, speed, t, o = {}) {
+      const k = Math.min(1, speed / 6.5), run = Math.max(0, Math.min(1, (speed - 3) / 3));
+      st.phase += dt * (4 + speed * 1.15) * (o.fwd < -0.3 ? -1 : 1) * (speed > 0.3 ? 1 : 0);
+      const p = st.phase, airborne = Math.abs(o.air || 0) > 1.5;
+      // death: fall back and slump
+      st.death = o.dead ? Math.min(1, st.death + dt * 2.6) : 0;
+      if (st.death > 0) {
+        const d = 1 - Math.pow(1 - st.death, 3);
+        hips.rotation.x = d * 1.45; hips.position.y = 0.95 - d * 0.72; spine.rotation.x = d * 0.25; head.rotation.x = -d * 0.4;
+        arms.rotation.x = -d * 0.9; legs[0].hip.rotation.x = -d * 0.2; legs[1].hip.rotation.x = -d * 0.5; legs[0].knee.rotation.x = d * 0.4; legs[1].knee.rotation.x = d * 0.9;
+        root.visible = st.death < 1 || (o.deadT || 0) < 2.2;
+        return;
+      }
+      root.visible = true; hips.rotation.x = 0;
+      if (airborne) { // tuck legs in the air
+        const up = (o.air > 0) ? 1 : 0.6;
+        legs[0].hip.rotation.x = -0.7 * up; legs[0].knee.rotation.x = 1.1 * up;
+        legs[1].hip.rotation.x = -0.2; legs[1].knee.rotation.x = 0.6;
+        hips.position.y = 0.95; spine.rotation.x = 0.1; st.land = 0.25;
+      } else {
+        const sw = Math.sin(p) * (0.55 * k + 0.25 * run);
+        for (let i = 0; i < 2; i++) {
+          const s = i ? -1 : 1, ph = p + (i ? Math.PI : 0);
+          legs[i].hip.rotation.x = s * sw * (o.side && Math.abs(o.fwd) < 0.3 ? 0.5 : 1);
+          legs[i].hip.rotation.z = (o.side || 0) * Math.max(0, Math.sin(ph)) * 0.25 * k;
+          legs[i].knee.rotation.x = Math.max(0, Math.sin(ph + 1.2)) * (0.9 * k + 0.4 * run) + 0.05;
+        }
+        st.land = Math.max(0, st.land - dt);
+        const breathe = Math.sin(t * 1.8) * 0.006;
+        hips.position.y = 0.95 - Math.abs(Math.cos(p)) * 0.045 * k - st.land * 0.25 + breathe;
+        spine.rotation.x = 0.04 + run * 0.12 + st.land * 0.6;            // lean into a run
+        spine.rotation.y = Math.sin(p) * 0.12 * k;                       // counter-rotate shoulders
+        hips.rotation.y = -Math.sin(p) * 0.08 * k;
+        spine.rotation.z = Math.sin(t * 1.1) * 0.01;
+      }
+      back.rotation.x = 0.15 + Math.sin(p * 2) * 0.12 * k + (airborne ? -0.3 : 0); // mullet bounce
+      head.rotation.y = -spine.rotation.y * 0.8;
     }
   };
 }
@@ -406,7 +449,7 @@ let scores = {};
 let roundOver = false;
 const keys = {};
 let firing = false;
-const PR = 0.35, PH = 1.7, EYE = 1.58;
+const PR = 0.35, PH = 1.9, EYE = 1.75;
 const teamOf = idx => idx % 2;
 const isEnemy = pl => !settings.teams || teamOf(pl.idx) !== teamOf(myIdx);
 const nameOf = id => id === myId ? myName : (players.get(id)?.name || 'Puppet');
@@ -465,30 +508,38 @@ addEventListener('mousemove', e => { if (document.pointerLockElement === cv && m
 function look(dx, dy) { const k = camera.fov / BASE_FOV; me.yaw -= dx * k; me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - dy * k)); }
 function jump() { if (me.onGround && !me.dead) { me.vel.y = 8; me.onGround = false; } }
 
-// touch: left stick, right-side look, fire button; with the sniper, FIRE = hold to scope, slide to aim, release to shoot
+// touch: left stick, right-side look; AIM and FIRE sit side by side: hold AIM to scope, swipe right onto FIRE to shoot
 const stick = { id: null, x: 0, y: 0, cx: 0, cy: 0 };
 const lookT = { id: null, x: 0, y: 0 };
-let qsTouch = null; const fireTouches = new Set();
-function overEl(el, x, y) { const r = el.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
-function qsStart(id) { qsTouch = id; setScope(true); $('tFire').style.background = '#4fe9ff99'; }
-function qsRelease() { if (qsTouch === null) return; qsTouch = null; $('tFire').style.background = ''; tryFire(true, true); }
+const aimT = { id: null, fired: false, overFire: false };
+const fireTouches = new Set();
+function overEl(el, x, y) { const r = el.getBoundingClientRect(); const pad = 12; return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad; }
 function setupTouch() {
-  const knob = $('knob'), stickEl = $('stick'), tl = $('touch');
-  const fireDown = (t, el) => {
+  const knob = $('knob'), stickEl = $('stick'), tl = $('touch'), fireEl = $('tFire'), aimEl = $('tScope');
+  const fireDown = t => {
     audio();
     if (lookT.id === null) { lookT.id = t.identifier; lookT.x = t.clientX; lookT.y = t.clientY; }
-    if (me.gun === 1 && el.id === 'tFire') { qsStart(t.identifier); return; }
     fireTouches.add(t.identifier); firing = true; tryFire(true);
   };
-  const fireUp = t => { if (t.identifier === qsTouch) qsRelease(); fireTouches.delete(t.identifier); firing = fireTouches.size > 0; };
+  const fireUp = t => { fireTouches.delete(t.identifier); firing = fireTouches.size > 0 || aimT.overFire; };
+  const aimDown = t => {
+    audio();
+    aimT.id = t.identifier; aimT.fired = false; aimT.overFire = false;
+    lookT.id = t.identifier; lookT.x = t.clientX; lookT.y = t.clientY;
+    setScope(true); aimEl.classList.add('held');
+  };
+  const aimEnd = () => {
+    if (aimT.overFire) { aimT.overFire = false; firing = fireTouches.size > 0; }
+    aimT.id = null; setScope(false); aimEl.classList.remove('held'); fireEl.classList.remove('held');
+  };
   const btn = (id, down, up) => {
     const el = $(id);
     el.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); for (const t of e.changedTouches) down(t, el); }, { passive: false });
-    const end = e => { e.preventDefault(); for (const t of e.changedTouches) { up && up(t); if (lookT.id === t.identifier) lookT.id = null; } };
+    const end = e => { e.preventDefault(); for (const t of e.changedTouches) { up && up(t); if (t.identifier === aimT.id) aimEnd(); if (lookT.id === t.identifier) lookT.id = null; } };
     el.addEventListener('touchend', end, { passive: false }); el.addEventListener('touchcancel', end);
   };
   btn('tFire', fireDown, fireUp); btn('tFire2', fireDown, fireUp);
-  btn('tScope', () => { audio(); setScope(!me.scoped); });
+  btn('tScope', aimDown);
   btn('tJump', () => jump()); btn('tSwap', () => setGun(1 - me.gun)); btn('tReload', () => startReload());
   tl.addEventListener('touchstart', e => {
     e.preventDefault(); audio();
@@ -508,15 +559,25 @@ function setupTouch() {
         stick.x = dx / Mx; stick.y = -dy / Mx; knob.style.left = (40 + dx) + 'px'; knob.style.top = (40 + dy) + 'px';
       } else if (t.identifier === lookT.id) {
         look((t.clientX - lookT.x) * 0.006, (t.clientY - lookT.y) * 0.006); lookT.x = t.clientX; lookT.y = t.clientY;
-        // slide-over: an aiming finger that slides onto FIRE with the sniper scopes in; lifting it shoots
-        if (me.gun === 1 && qsTouch === null && overEl($('tFire'), t.clientX, t.clientY)) qsStart(t.identifier);
+      }
+      if (t.identifier === aimT.id) {
+        // swipe right from AIM onto FIRE: shoots the moment the finger lands on FIRE
+        const over = overEl(fireEl, t.clientX, t.clientY);
+        if (over && !aimT.overFire) {
+          aimT.overFire = true; fireEl.classList.add('held');
+          if (me.gun === 1) { if (!aimT.fired) { aimT.fired = true; tryFire(true); } }
+          else { firing = true; tryFire(true); }
+        } else if (!over && aimT.overFire) {
+          aimT.overFire = false; fireEl.classList.remove('held'); firing = fireTouches.size > 0;
+          if (me.gun === 1) { aimT.fired = false; setScope(true); } // slide back to AIM to re-scope for the next shot
+        }
       }
     }
   }, { passive: false });
   const end = e => {
     for (const t of e.changedTouches) {
       if (t.identifier === stick.id) { stick.id = null; stick.x = stick.y = 0; knob.style.left = knob.style.top = '40px'; stickEl.style.top = ''; stickEl.style.left = ''; stickEl.style.bottom = ''; }
-      if (t.identifier === qsTouch) qsRelease();
+      if (t.identifier === aimT.id) aimEnd();
       if (t.identifier === lookT.id) lookT.id = null;
     }
   };
@@ -564,7 +625,6 @@ function setGun(i) {
   if (me.dead || i === me.gun) return;
   me.gun = i; me.reloading = 0; me.cooldown = 0.3; setScope(false);
   vGuns[0].visible = i === 0; vGuns[1].visible = i === 1; beep(500, 0.05, 0.08);
-  $('tFire').innerHTML = i === 1 ? 'HOLD<br>aim<br>LET GO' : 'FIRE';
   updateHud();
 }
 function setScope(on) { if (on && (me.dead || me.reloading > 0)) return; if (on && me.scoped) return; me.scoped = on; me.scopeT = 0; }
@@ -599,7 +659,7 @@ function tryFire(press, release = false) {
     let best = w.magnet;
     for (const [id, pl] of players) {
       if (pl.dead || !isEnemy(pl)) continue;
-      const c = pl.p.root.position.clone().add(new THREE.Vector3(0, 1.1, 0));
+      const c = pl.p.root.position.clone().add(new THREE.Vector3(0, 1.3, 0));
       const along = c.clone().sub(origin).dot(dir); if (along <= 0 || along > wallD) continue;
       const dist = origin.clone().addScaledVector(dir, along).distanceTo(c);
       if (dist < best) { best = dist; victim = id; zone = 'body'; end = origin.clone().addScaledVector(dir, along); }
@@ -723,11 +783,15 @@ function updatePlayers(dt, t) {
     const r = pl.p.root; prevV.copy(r.position);
     if (r.position.distanceTo(pl.target) > 6) r.position.copy(pl.target); else r.position.lerp(pl.target, Math.min(1, dt * 14));
     let dy = pl.yaw - r.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.rotation.y += dy * Math.min(1, dt * 14);
-    pl.p.arms.rotation.x = pl.pitch * 0.8; pl.p.head.rotation.x = pl.pitch * 0.5;
-    const sp = Math.hypot(r.position.x - prevV.x, r.position.z - prevV.z) / Math.max(dt, 1e-3);
+    pl.p.arms.rotation.x = pl.pitch * 0.85; pl.p.head.rotation.x = pl.pitch * 0.45;
+    const vx = (r.position.x - prevV.x) / Math.max(dt, 1e-3), vz = (r.position.z - prevV.z) / Math.max(dt, 1e-3), vy = (r.position.y - prevV.y) / Math.max(dt, 1e-3);
+    const sp = Math.hypot(vx, vz);
     pl.speed += (sp - pl.speed) * Math.min(1, dt * 8);
-    r.visible = !pl.dead;
-    pl.p.animate(dt, pl.speed, t);
+    const fx = -Math.sin(r.rotation.y), fz = -Math.cos(r.rotation.y);
+    const fwd = sp > 0.3 ? (vx * fx + vz * fz) / sp : 1, side = sp > 0.3 ? (vx * -fz + vz * fx) / sp : 0;
+    pl.vy = (pl.vy || 0) + (vy - (pl.vy || 0)) * Math.min(1, dt * 10);
+    pl.deadT = pl.dead ? (pl.deadT || 0) + dt : 0;
+    pl.p.animate(dt, pl.speed, t, { fwd, side, air: Math.abs(pl.vy) > 1.5 ? pl.vy : 0, dead: pl.dead, deadT: pl.deadT });
   }
 }
 // practice bots
@@ -888,7 +952,6 @@ function startGame() {
   else $('help').style.display = 'block';
   if (isHost && !solo) $('topbtns').style.display = 'flex';
   vGuns[0].visible = me.gun === 0; vGuns[1].visible = me.gun === 1;
-  $('tFire').innerHTML = me.gun === 1 ? 'HOLD<br>aim<br>LET GO' : 'FIRE';
   vSleeve.material = felt(TEAMCOL[teamOf(myIdx)][0]);
   respawn(); updateHud();
 }
