@@ -9,6 +9,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
 import { SSRPass } from 'three/addons/postprocessing/SSRPass.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -209,6 +210,8 @@ Object.assign(MAT, {
 Object.assign(MAT, {
   tile: std(TP.stone, { roughness: 0.25, color: 0xf2f0ea }), pot: new THREE.MeshStandardMaterial({ color: 0xc8643c, roughness: 0.8, map: TP.concrete.map }), soil: new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 1 }),
   leafy: new THREE.MeshStandardMaterial({ color: 0x3f8f3a, roughness: 0.7, map: TP.hedge.map }), curtain: std(TP.cloth, { roughness: 1, color: 0xf1e2c4 }), fruit: new THREE.MeshStandardMaterial({ color: 0xff8c1a, roughness: 0.5 }),
+  accent: std(TP.plaster, { roughness: 0.9, color: 0x2f5d62, normalScale: new THREE.Vector2(0.3, 0.3) }),
+  porcelain: new THREE.MeshPhysicalMaterial({ color: 0xfbfbf8, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 }), water2: new THREE.MeshStandardMaterial({ color: 0x9fd8e8, roughness: 0.02, metalness: 0.1, transparent: true, opacity: 0.55 }),
   books: [0x8a2f2f, 0x2f4f8a, 0xd8b04a, 0x3f7a4a].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, map: TP.cloth.map })),
 });
 const FANS = [];
@@ -222,7 +225,7 @@ MAT.art = [0, 1, 2, 3].map(k => new THREE.MeshStandardMaterial({ roughness: 0.7,
   else { x.fillStyle = '#3d5a40'; x.fillRect(w * 0.48, h * 0.35, 4, h); for (let i = 0; i < 6; i++) { x.save(); x.translate(w * 0.5, h * 0.35); x.rotate(i * 1.05); x.beginPath(); x.ellipse(18, 0, 18, 4, 0, 0, 7); x.fill(); x.restore(); } }
   x.strokeStyle = '#2a2018'; x.lineWidth = 6; x.strokeRect(0, 0, w, h);
 }, false) }));
-const TILE = { sand: 3.5, asphalt: 5, concrete: 2.5, floor: 2.2, aggregate: 1.6, rock: 2, trim: 1.5, sidingA: 2.2, sidingB: 2.2, sidingC: 2.2, wood: 1.6, deck: 2.4, plaster: 2, stone: 2.8, bamboo: 2, hedge: 1.5, roof: 3, crate: 1.2, wallIn: 1.1, wallIn2: 1.1, ceil: 1.5, tile: 0.6, cabinet: 1.2, cabinet2: 1.2, darkwood: 1.4, counter: 1.4, steel: 1.5, fabricR: 1, fabricY: 1, mattress: 1, blanket: 1 };
+const TILE = { sand: 3.5, asphalt: 5, concrete: 2.5, floor: 2.2, aggregate: 1.6, rock: 2, trim: 1.5, sidingA: 2.2, sidingB: 2.2, sidingC: 2.2, wood: 1.6, deck: 2.4, plaster: 2, stone: 2.8, bamboo: 2, hedge: 1.5, roof: 3, crate: 1.2, wallIn: 1.1, wallIn2: 1.1, ceil: 1.5, tile: 0.6, accent: 1.1, cabinet: 1.2, cabinet2: 1.2, darkwood: 1.4, counter: 1.4, steel: 1.5, fabricR: 1, fabricY: 1, mattress: 1, blanket: 1 };
 function carPaint(c) { return HIQ ? new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.35, metalness: 0.5, clearcoat: 1, clearcoatRoughness: 0.08 }) : new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, metalness: 0.55 }); }
 
 // ================= world building: everything static gets merged per material (few draw calls) =================
@@ -306,7 +309,8 @@ const FH = 3.1, SL = 0.3, F2 = FH + SL, RH = F2 + FH, ROOF = RH + SL;
 let ROCKET_SPOT = null;
 // ---------- interiors: painted plaster, ceilings, baseboards, furnished rooms (cover placed for fights) ----------
 const houseLights = [];
-function interior(B, WRL, f, X, Z) {
+const MIRRORS = [];
+function interior(B, WRL, f, X, Z, WR) {
   const D = (c, w = 1.4) => [c, w, 0, 2.4], W = (c, w = 1.8, b = 1.0, t = 2.25) => [c, w, b, t];
   const ni = 0.165; // lining offset in from the wall centre line
   // ground floor linings (same openings as the outer walls)
@@ -319,6 +323,10 @@ function interior(B, WRL, f, X, Z) {
   WRL('x', -5.68, 5.68, -4.85 + ni, F2, FH, 'wallIn2', [W(-3), W(2.5)]);
   WRL('z', -4.68, 4.68, -5.85 + ni, F2, FH, 'wallIn2', [W(1, 1.6)]);
   WRL('z', -4.68, 4.68, 5.85 - ni, F2, FH, 'wallIn2', [W(-2, 1.6)]);
+  // interior-design details: crown moulding where walls meet ceilings, chair rail, accent wall behind the TV
+  for (const [y0, top] of [[0.08, FH], [F2, RH]]) { const cy = top - 0.1; B(0, cy, 4.85 - ni - 0.03, 11.36, 0.1, 0.06, 'trim', false); B(0, cy, -4.85 + ni + 0.03, 11.36, 0.1, 0.06, 'trim', false); B(-5.85 + ni + 0.03, cy, 0, 0.06, 0.1, 9.36, 'trim', false); B(5.85 - ni - 0.03, cy, 0, 0.06, 0.1, 9.36, 'trim', false); }
+  B(-5.85 + ni + 0.025, 0.9, -1.5, 0.05, 0.05, 2.6, 'trim', false); B(-5.85 + ni + 0.012, 0.08, -1.5, 0.02, 0.82, 2.6, 'cabinet', false); // dining wainscot + chair rail
+  B(3.025, 0.08, 0.5 + ni + 0.01, 2.85, FH - 0.2, 0.02, 'accent', false);
   // ceilings (with the same stair holes as the slabs above)
   B(0, FH - 0.03, 0.75, 11.4, 0.03, 7.9, 'ceil', false); B(3.75, FH - 0.03, -3.975, 4.3, 0.03, 1.55, 'ceil', false);
   B(-0.75, RH - 0.03, 0, 10.4, 0.03, 9.4, 'ceil', false); B(5.1, RH - 0.03, 4.45, 1.3, 0.03, 0.5, 'ceil', false); B(5.1, RH - 0.03, -3.7, 1.3, 0.03, 2.0, 'ceil', false);
@@ -371,9 +379,13 @@ function interior(B, WRL, f, X, Z) {
   // ---- upstairs bedroom ----
   B(-4.2, F2, 2.6, 2.1, 0.32, 2.3, 'darkwood'); B(-4.2, F2, 3.82, 2.2, 1.1, 0.1, 'darkwood', false);
   for (const nx of [-5.55, -2.85]) B(nx, F2, 3.4, 0.5, 0.5, 0.45, 'darkwood');
-  B(-5.45, F2, -1.2, 0.6, 1.0, 1.6, 'cabinet'); B(-5.6, F2 + 1.6, -1.2, 0.03, 0.8, 1.1, MAT.art[2], false);
-  B(-2.0, F2, -2.6, 0.6, 2.1, 1.2, 'cabinet2'); // wardrobe
-  B(-4.0, F2 + 0.002, 0.4, 2.4, 0.01, 1.6, 'rug', false);
+  B(-4.2, F2, -0.2, 1.6, 0.95, 0.5, 'cabinet'); B(-4.2, F2 + 1.45, -0.44, 1.1, 0.8, 0.03, MAT.art[2], false); // dresser + painting on the bathroom wall
+  B(-4.0, F2 + 0.002, 0.9, 2.4, 0.01, 1.2, 'rug', false);
+  // ---- upstairs bathroom (en-suite): tiled, vanity with a working mirror, toilet, tub with shower ----
+  WR('x', -5.7, -1.65, -0.5, F2, FH, 'wallIn2', [[-2.35, 0.9, 0, 2.2]]); WR('x', -5.7, -1.65, -3.15, F2, FH, 'wallIn2', []);
+  B(-3.67, F2 + 0.003, -1.825, 4.0, 0.01, 2.6, 'tile', false);
+  B(-4.235, F2 + 0.003, -0.68, 2.87, 1.25, 0.02, 'tile', false); B(-1.775, F2 + 0.003, -0.68, 0.25, 1.25, 0.02, 'tile', false); B(-3.67, F2 + 0.003, -2.97, 4.0, 1.25, 0.02, 'tile', false); B(-5.66, F2 + 0.003, -1.825, 0.02, 1.25, 2.4, 'tile', false); // wainscot tile
+  B(-4.235, F2 + 1.25, -0.68, 2.87, 0.04, 0.04, 'darkwood', false); B(-3.67, F2 + 1.25, -2.97, 4.0, 0.04, 0.04, 'darkwood', false); B(-5.65, F2 + 1.25, -1.825, 0.04, 0.04, 2.4, 'darkwood', false);
   // ---- upstairs games lounge ----
   B(1.4, F2, 1.6, 2.4, 0.78, 1.3, 'darkwood'); B(1.4, F2 + 0.82, 1.6, 2.4, 0.06, 0.1, 'darkwood', false);
   B(4.2, F2, -1.0, 0.75, 1.75, 0.7, 'cabinet2'); B(4.2, F2 + 1.05, -1.38, 0.6, 0.45, 0.04, 'screen', false);
@@ -387,6 +399,21 @@ function interior(B, WRL, f, X, Z) {
     for (const px of [-4.7, -3.7]) B(px, F2 + 0.56, 3.45, 0.75, 0.15, 0.42, 'mattress', false);
     B(2.4, F2, 4.1, 1.0, 0.5, 0.85, 'fabricR'); B(2.4, F2 + 0.5, 4.42, 1.0, 0.45, 0.22, 'fabricR', false);
   });
+  BV(0.04, () => {
+    B(-5.4, F2, -1.6, 0.6, 0.82, 1.1, 'cabinet2'); B(-5.38, F2 + 0.82, -1.6, 0.66, 0.05, 1.16, 'counter', false); B(-5.32, F2 + 0.84, -1.6, 0.4, 0.1, 0.5, 'porcelain', false);
+    B(-5.6, F2 + 0.87, -1.6, 0.04, 0.22, 0.04, 'steel', false); B(-5.5, F2 + 1.07, -1.6, 0.22, 0.03, 0.03, 'steel', false);
+    B(-5.55, F2, -2.7, 0.2, 0.75, 0.42, 'porcelain'); B(-5.3, F2, -2.7, 0.5, 0.42, 0.4, 'porcelain', false); B(-5.25, F2 + 0.42, -2.7, 0.48, 0.04, 0.42, 'white', false); // toilet
+    B(-3.2, F2, -2.6, 1.75, 0.58, 0.75, 'porcelain'); B(-3.2, F2 + 0.5, -2.6, 1.55, 0.06, 0.55, 'water2', false); // bathtub
+  });
+  B(-3.2, F2 + 2.05, -2.22, 1.8, 0.025, 0.025, 'steel', false); B(-2.55, F2 + 0.65, -2.22, 0.5, 1.4, 0.02, MAT.curtain, false); B(-4.0, F2 + 1.4, -2.95, 0.04, 0.5, 0.04, 'steel', false); M3(new THREE.CylinderGeometry(0.1, 0.06, 0.04, 16), MAT.steel, -4.0, F2 + 1.9, -2.85);
+  B(-3.0, F2 + 1.3, -0.69, 0.7, 0.03, 0.04, 'steel', false); B(-3.0, F2 + 0.85, -0.7, 0.55, 0.45, 0.05, 'fabricR', false); // towel
+  M3(new THREE.CylinderGeometry(0.22, 0.2, 0.06, 20), MAT.glow, -3.67, RH - 0.06, -1.825);
+  { // working mirror (planar reflection, rendered only while it's on screen)
+    const mw = 0.95, mh = 0.9, rx = -5.85 + 0.21, my = F2 + 1.62, mz = -1.6;
+    B(rx - 0.005, my - mh / 2 - 0.05, mz, 0.03, mh + 0.1, mw + 0.1, 'darkwood', false);
+    const mir = new Reflector(new THREE.PlaneGeometry(mw, mh), { textureWidth: HIQ ? 512 : 256, textureHeight: HIQ ? 512 : 256, color: 0xd8dde0, multisample: HIQ ? 4 : 0 });
+    mir.position.set(X(rx + 0.012), my, Z(mz)); mir.rotation.y = f > 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(mir); MIRRORS.push(mir);
+  }
   B(1.4, F2 + 0.78, 1.6, 2.2, 0.04, 1.1, MAT.fabricG || (MAT.fabricG = std(TP.felt, { roughness: 1, color: 0x2e7d4f })), false);
   // fruit bowl, lamps, shades, ceiling lights
   M3(new THREE.SphereGeometry(0.2, 18, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), MAT.pot, -2.8, 1.2, 1.6); for (let k = 0; k < 4; k++) M3(new THREE.SphereGeometry(0.06, 10, 8), MAT.fruit, -2.8 + Math.cos(k * 1.6) * 0.08, 1.07, 1.6 + Math.sin(k * 1.6) * 0.08);
@@ -452,7 +479,7 @@ function house(cx, cz, f, siding) {
   B(-0.75, RH + 0.004, 0, 10.4, SL - 0.008, 9.4, 'roof'); B(5.1, RH + 0.004, 4.45, 1.3, SL - 0.008, 0.5, 'roof'); B(5.1, RH + 0.004, -3.7, 1.3, SL - 0.008, 2.0, 'roof');
   WR('x', -6, 6, 4.85, ROOF, 0.9, 'trim', []); WR('x', -6, 6, -4.85, ROOF, 0.9, 'trim', []);
   WR('z', -4.7, 4.7, -5.85, ROOF, 0.9, 'trim', []); WR('z', -4.7, 4.7, 5.85, ROOF, 0.9, 'trim', []);
-  interior(B, WRL, f, X, Z);
+  interior(B, WRL, f, X, Z, WR);
   // rooftop clutter: water tank + AC unit (good cover)
   B(-4.3, ROOF, -3.2, 1.4, 1.6, 1.4, 'white'); B(-1.5, ROOF, -3.6, 1.6, 0.9, 1.0, 'concrete');
   return { X, Z };
@@ -641,9 +668,9 @@ const CLASS_IDS = ['kestrel', 'hawk', 'stitcher', 'ranger', 'wasp', 'vandal', 'h
 // ================= gun models: beveled silhouettes, lathed barrels, PBR finishes (all original designs) =================
 const M = (c, r = 0.5, m = 0.3, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...extra });
 const GM = {
-  metal: M(0x55585e, 0.9, 0.9, { map: TP.metal.map, normalMap: TP.metal.normalMap, roughnessMap: TP.metal.roughnessMap, normalScale: new THREE.Vector2(0.6, 0.6) }),
-  park: M(0x6a6b6e, 1, 0.55, { map: TP.metal.map, normalMap: TP.polymer.normalMap, roughnessMap: TP.polymer.roughnessMap, normalScale: new THREE.Vector2(0.6, 0.6) }),
-  poly: M(0xffffff, 1, 0.05, { map: TP.polymer.map, normalMap: TP.polymer.normalMap, roughnessMap: TP.polymer.roughnessMap, normalScale: new THREE.Vector2(1, 1) }),
+  metal: M(0x2b2d31, 0.62, 0.8, { map: TP.metal.map, normalMap: TP.metal.normalMap, roughnessMap: TP.metal.roughnessMap, normalScale: new THREE.Vector2(0.6, 0.6) }),
+  park: M(0x323438, 0.85, 0.5, { map: TP.metal.map, normalMap: TP.polymer.normalMap, roughnessMap: TP.polymer.roughnessMap, normalScale: new THREE.Vector2(0.6, 0.6) }),
+  poly: M(0x8e8f92, 0.8, 0.05, { map: TP.polymer.map, normalMap: TP.polymer.normalMap, roughnessMap: TP.polymer.roughnessMap, normalScale: new THREE.Vector2(1, 1) }),
   hglass: new THREE.MeshStandardMaterial({ color: 0x9fe8d0, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }), // reflex sight window: see-through with a faint coating tint
   glass: new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6, // coated optic: dark core, violet-green rim like real lens coatings
     map: canvasTex(64, 64, (x, w) => { const g = x.createRadialGradient(w * 0.42, w * 0.4, 1, w / 2, w / 2, w / 2); g.addColorStop(0, '#2a3a40'); g.addColorStop(0.45, '#0b1418'); g.addColorStop(0.78, '#3b1d5a'); g.addColorStop(0.92, '#2f6a4a'); g.addColorStop(1, '#111'); x.fillStyle = g; x.fillRect(0, 0, w, w); x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.ellipse(w * 0.36, w * 0.32, w * 0.12, w * 0.06, -0.6, 0, 7); x.fill(); }, false),
@@ -653,7 +680,25 @@ const GM = {
   wood: std(TP.wood, { roughness: 0.5, color: 0xb07040 }),
   red: M(0xff3b4f, 0.35, 0.2, { emissive: 0xff2040, emissiveIntensity: 0.6 }),
   dot: new THREE.MeshBasicMaterial({ color: 0xff3030 }),
+  dark: M(0x08090a, 0.55, 0.5),
 };
+wearify(GM.metal, 1); wearify(GM.park, 0.8); wearify(GM.poly, 0.25, 0x5a5a58);
+// photoreal finishes: dark anodized metal, black polymer, and procedural edge wear where bevels catch (fwidth of the surface normal)
+function wearify(m, wear = 1, bare = 0x9a9a96) {
+  const bc = new THREE.Color(bare);
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uWear = { value: wear }; sh.uniforms.uBare = { value: bc };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWear; uniform vec3 uBare;')
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+float edgeW = smoothstep(0.012, 0.07, length(fwidth(vNormal))) * uWear;
+float grit = fract(sin(dot(floor(gl_FragCoord.xy * 0.5), vec2(12.9898, 78.233))) * 43758.5453);
+edgeW *= 0.65 + 0.35 * grit;
+diffuseColor.rgb = mix(diffuseColor.rgb, uBare, edgeW);
+metalnessFactor = mix(metalnessFactor, 1.0, edgeW); roughnessFactor = mix(roughnessFactor, 0.32, edgeW);`);
+  };
+  m.customProgramCacheKey = () => 'wear' + wear;
+  return m;
+}
 // side-profile helper: points are [z, y] in gun space (-z is forward); extruded across x and beveled
 function prof(pts, width, o = {}) {
   const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]);
@@ -672,9 +717,9 @@ function lathe(pairs, seg = 24) { // pairs [radius, z] from back to front -> alo
 }
 const rbox = (w, h, d, r = 0.008) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4));
 // each weapon has its own factory finish (camos replace it on a kill streak)
-const FINISH = { kestrel: 0x4f5f3c, hawk: 0xb39a6c, stitcher: 0xa2845a, ranger: 0x2c2f33, wasp: 0x5d6b7a, vandal: 0x2a2a2c, hornet: 0x8f959e, brick: 0x9aa0a8, rocket: 0x59633f };
+const FINISH = { kestrel: 0x4a5139, hawk: 0x857456, stitcher: 0x7f6d52, ranger: 0x2a2c2f, wasp: 0x2c2e31, vandal: 0x3d4044, hornet: 0x8f959e, brick: 0x9aa0a8, rocket: 0x4f5638 }; // real-world finishes: OD green, flat dark earth, black, gunmetal
 const finishMats = {};
-function finishMat(id) { return finishMats[id] = finishMats[id] || new THREE.MeshStandardMaterial({ color: FINISH[id] ?? 0x3b4038, map: id === 'brick' || id === 'hornet' ? TP.brushed.map : TP.paint.map, roughness: id === 'brick' ? 0.45 : 0.9, roughnessMap: TP.paint.roughnessMap, metalness: id === 'brick' || id === 'hornet' ? 0.85 : 0.25, ...CNM }); }
+function finishMat(id) { if (finishMats[id]) return finishMats[id]; return finishMats[id] = new THREE.MeshStandardMaterial({ color: FINISH[id] ?? 0x3b4038, map: id === 'brick' || id === 'hornet' ? TP.brushed.map : TP.paint.map, roughness: id === 'brick' ? 0.45 : 0.9, roughnessMap: TP.paint.roughnessMap, metalness: id === 'brick' || id === 'hornet' ? 0.85 : 0.25, ...CNM }), wearify(finishMats[id], id === 'brick' || id === 'hornet' ? 0.5 : 0.9, 0x8f8f8a); }
 function holo(b, z, y) { // open box-frame holographic sight
   b.add('park', rbox(0.05, 0.022, 0.09, 0.006), 0, y + 0.011, z);
   for (const sx of [-1, 1]) b.add('park', rbox(0.008, 0.06, 0.07, 0.003), sx * 0.024, y + 0.05, z - 0.005);
@@ -729,7 +774,7 @@ function makeGun(id) {
     else A('mag', prof([[-0.075, -0.11], [-0.09, -0.3], [-0.2, -0.3], [-0.185, -0.11]], 0.066));
     // handguard: octagonal tube with vent slots and rails
     const hg0 = -0.27, hg1 = -0.62 * L;
-    A('furn', tube(0.046, 0.046, hg0 - hg1, 8), 0, 0.035, (hg0 + hg1) / 2, 0, 0, Math.PI / 8);
+    A('park', tube(0.046, 0.046, hg0 - hg1, 8), 0, 0.035, (hg0 + hg1) / 2, 0, 0, Math.PI / 8); // two-tone: black handguard on a coloured receiver
     for (let z = hg0 - 0.05; z > hg1 + 0.03; z -= 0.06) for (const sx of [-1, 1]) A('poly', rbox(0.006, 0.014, 0.035, 0.003), sx * 0.045, 0.035, z);
     rail(b, -0.25, 0.18, 0.094); rail(b, hg1 + 0.02, hg0, 0.088);
     // barrel, gas block, muzzle device
@@ -742,16 +787,30 @@ function makeGun(id) {
     else A('furn', prof([[0.26, 0.075], [0.6, 0.08], [0.62, 0.06], [0.62, -0.13], [0.58, -0.14], [0.5, -0.07], [0.26, -0.01]], 0.07));
     A('poly', rbox(0.072, 0.21, 0.025, 0.01), 0, -0.03, heavy ? 0.625 : 0.585);
     A('metal', rbox(0.05, 0.012, 0.03, 0.004), 0, 0.09, 0.2);
+    // realism details: ejection port + dust cover hinge, takedown pins, selector, bolt catch, mag release, BUIS, sling loop, handguard screws
+    A('dark', rbox(0.004, 0.024, 0.075, 0.002), 0.0415, 0.05, 0.03); A('metal', tube(0.003, 0.003, 0.08, 6), 0.042, 0.036, 0.03);
+    for (const pz of [0.17, -0.2]) A('metal', tube(0.0065, 0.0065, 0.074, 10), 0, -0.02, pz, 0, Math.PI / 2);
+    A('metal', rbox(0.005, 0.009, 0.028, 0.002), 0.037, -0.028, 0.075, 0.4); A('metal', rbox(0.005, 0.03, 0.012, 0.002), -0.037, -0.04, -0.06);
+    A('metal', tube(0.008, 0.008, 0.008, 10), 0.036, -0.06, -0.06, 0, Math.PI / 2);
+    for (let z = hg0 - 0.08; z > hg1 + 0.05; z -= 0.12) for (const sx of [-1, 1]) A('metal', tube(0.004, 0.004, 0.004, 8), sx * 0.046, 0.06, z, 0, Math.PI / 2);
+    A('metal', new THREE.TorusGeometry(0.016, 0.004, 6, 14), 0, -0.07, heavy ? 0.55 : 0.5, 0, Math.PI / 2);
+    for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) A('mag', rbox(0.004, 0.11, 0.008, 0.002), sx * (heavy ? 0.034 : 0.03), -0.2, -0.12 - i * 0.022);
     if (heavy) { holo(b, -0.04, 0.1); A('park', rbox(0.03, 0.06, 0.02, 0.004), 0, 0.12, -0.12); A('park', rbox(0.03, 0.06, 0.02, 0.004), 0, 0.12, 0.05); A('poly', rbox(0.03, 0.1, 0.035, 0.012), 0, -0.04, -0.5, 0.15); }
     else redDot(b, -0.06, 0.1);
   } else if (kind === 'smg' || kind === 'smg2') {
     const sup = kind === 'smg2';
-    A('furn', prof([[0.2, 0.0], [0.2, 0.07], [0.16, 0.09], [-0.2, 0.09], [-0.24, 0.07], [-0.25, 0.01], [-0.2, -0.04], [-0.05, -0.05], [0.12, -0.045], [0.2, -0.02]], 0.07));
+    // tubular upper receiver with end cap + polymer lower housing (instead of one flat slab)
+    A('furn', tube(0.034, 0.034, 0.42, HIQ ? 24 : 16), 0, 0.052, -0.03); A('park', tube(0.036, 0.034, 0.02, 20), 0, 0.052, 0.185); A('park', tube(0.034, 0.03, 0.02, 20), 0, 0.052, -0.245);
+    A('poly', prof([[0.17, 0.03], [0.17, -0.02], [0.12, -0.045], [-0.05, -0.05], [-0.2, -0.035], [-0.23, 0.02]], 0.064));
+    A('metal', tube(0.005, 0.005, 0.05, 8), -0.04, 0.07, -0.16, 0, Math.PI / 2); A('poly', new THREE.SphereGeometry(0.01, 10, 8), -0.068, 0.07, -0.16); // cocking handle
     A('poly', prof([[0.02, -0.04], [0.09, -0.04], [0.15, -0.2], [0.145, -0.225], [0.08, -0.23], [0.065, -0.18], [0.04, -0.12], [0.0, -0.06]], 0.058));
     A('poly', prof([[0.05, -0.045], [0.05, -0.1], [-0.04, -0.1], [-0.05, -0.045]], 0.05, { holes: [[[0.035, -0.055], [0.035, -0.088], [-0.03, -0.088], [-0.035, -0.055]]] }));
     A('mag', prof([[-0.06, -0.045], [-0.07, -0.31], [-0.14, -0.31], [-0.13, -0.045]], 0.05));
     A('metal', rbox(0.012, 0.02, 0.07, 0.004), 0.04, 0.06, -0.08);
     rail(b, -0.2, 0.14, 0.096);
+    A('dark', rbox(0.004, 0.025, 0.07, 0.002), 0.036, 0.05, 0.03); A('metal', tube(0.006, 0.006, 0.065, 10), 0, -0.02, 0.12, 0, Math.PI / 2); A('metal', tube(0.006, 0.006, 0.065, 10), 0, -0.02, -0.14, 0, Math.PI / 2);
+    A('metal', rbox(0.005, 0.009, 0.026, 0.002), 0.033, -0.02, 0.06, 0.4);
+    for (let i = 0; i < 5; i++) for (const sx of [-1, 1]) A('mag', rbox(0.004, 0.18, 0.007, 0.002), sx * 0.026, -0.18, -0.075 - i * 0.012);
     if (sup) { A('metal', lathe([[0.001, -0.25], [0.034, -0.25], [0.038, -0.27], [0.038, -0.5], [0.03, -0.52], [0.012, -0.525], [0.001, -0.525]], 22), 0, 0.03, 0); A('poly', prof([[-0.14, -0.05], [-0.14, -0.17], [-0.2, -0.17], [-0.2, -0.05]], 0.04)); }
     else { A('metal', tube(0.013, 0.013, 0.12, 12), 0, 0.03, -0.3); A('metal', tube(0.02, 0.02, 0.03, 12), 0, 0.03, -0.36); A('metal', rbox(0.012, 0.04, 0.012, 0.003), 0, 0.12, -0.2); }
     redDot(b, -0.03, 0.1);
@@ -767,6 +826,9 @@ function makeGun(id) {
     A('poly', prof([[0.01, -0.02], [-0.06, -0.025], [-0.065, -0.07], [0.0, -0.075]], 0.044, { holes: [[[0.0, -0.03], [-0.05, -0.033], [-0.055, -0.062], [-0.005, -0.065]]] }));
     A('poly', prof([[0.02, -0.01], [0.075, -0.01], [0.11, -0.18], [0.1, -0.2], [0.04, -0.2], [0.03, -0.14], [0.0, -0.05]], 0.05));
     A('mag', prof([[0.03, -0.03], [0.068, -0.03], [0.098, -0.19], [0.058, -0.19]], 0.03)); A('mag', rbox(0.05, 0.016, 0.06, 0.005), 0, -0.2, 0.075, 0.38);
+    A('dark', rbox(0.004, 0.022, 0.05, 0.002), 0.0255, 0.065, -0.03); A('dark', rbox(0.026, 0.003, 0.05, 0.001), 0.008, 0.0865, -0.03); // ejection port
+    rail(b, -0.175, -0.07, -0.033, 'poly'); A('metal', rbox(0.004, 0.008, 0.02, 0.002), 0.024, 0.0, -0.05); A('metal', tube(0.004, 0.004, 0.05, 8), 0, 0.005, 0.03, 0, Math.PI / 2);
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 3; j++) for (const sx of [-1, 1]) A('poly', new THREE.BoxGeometry(0.003, 0.006, 0.006), sx * 0.026, -0.05 - i * 0.018, 0.05 + j * 0.012 + i * 0.004); // grip stippling
     A('metal', tube(0.01, 0.01, 0.03, 10), 0, 0.055, -0.205); A('metal', rbox(0.012, 0.016, 0.01, 0.003), 0, 0.093, -0.17); A('metal', rbox(0.02, 0.016, 0.012, 0.003), 0, 0.093, 0.065);
   } else if (kind === 'revolver') {
     A('chrome', tube(0.022, 0.022, 0.3, 16), 0, 0.045, -0.24); A('chrome', rbox(0.026, 0.025, 0.3, 0.006), 0, 0.068, -0.24);
@@ -777,6 +839,8 @@ function makeGun(id) {
     A('chrome', prof([[0.035, -0.03], [-0.06, -0.03], [-0.065, -0.09], [0.02, -0.095]], 0.04, { holes: [[[0.02, -0.04], [-0.045, -0.04], [-0.05, -0.08], [0.01, -0.083]]] }));
     A('wood', prof([[0.06, -0.01], [0.11, -0.01], [0.16, -0.12, 0.13, -0.21], [0.07, -0.22], [0.05, -0.15, 0.03, -0.04]], 0.056));
     A('chrome', rbox(0.016, 0.03, 0.03, 0.004), 0, 0.1, 0.1, 0.4);
+    A('chrome', tube(0.006, 0.006, 0.2, 10), 0, 0.012, -0.19); A('chrome', tube(0.008, 0.008, 0.015, 10), 0, 0.012, -0.29); // ejector rod + tip
+    A('dark', tube(0.009, 0.009, 0.004, 12), 0, 0.045, -0.392); A('chrome', rbox(0.008, 0.015, 0.012, 0.002), 0.032, 0.005, -0.035); // muzzle bore, cylinder release
   } else if (kind === 'rocket') {
     A('furn', lathe([[0.001, 0.52], [0.1, 0.52], [0.11, 0.47], [0.088, 0.42], [0.085, -0.55], [0.1, -0.6], [0.104, -0.68], [0.001, -0.68]], HIQ ? 28 : 18), 0, 0.03, 0);
     A('red', lathe([[0.001, -0.62], [0.07, -0.62], [0.075, -0.68], [0.06, -0.76], [0.02, -0.85], [0.001, -0.86]], 18), 0, 0.03, -0.02);
@@ -788,7 +852,7 @@ function makeGun(id) {
     const big = kind === 'sniper2';
     // receiver (round action) + bolt
     A('metal', tube(0.034, 0.034, 0.34, 18), 0, 0.03, -0.02);
-    A('metal', tube(0.012, 0.012, 0.1, 8), 0.07, 0.035, 0.1, 0, Math.PI / 2); A('brass', new THREE.SphereGeometry(0.02, 12, 8), 0.12, 0.03, 0.1);
+    A('metal', tube(0.012, 0.012, 0.1, 8), 0.07, 0.035, 0.1, 0, Math.PI / 2); A('poly', new THREE.SphereGeometry(0.02, 14, 10), 0.12, 0.03, 0.1); A('dark', rbox(0.004, 0.028, 0.09, 0.002), 0.034, 0.045, -0.01); // bolt knob, ejection port
     // barrel: fluted, tapered, with brake
     const bl = big ? 0.82 : 0.75, r0 = big ? 0.026 : 0.021;
     A('metal', tube(r0 * 0.78, r0, bl, 16), 0, 0.03, -0.19 - bl / 2);
@@ -807,6 +871,8 @@ function makeGun(id) {
     }
     A('mag', prof([[-0.05, -0.06], [-0.06, -0.14], [-0.15, -0.14], [-0.14, -0.06]], 0.055));
     A('metal', rbox(0.006, 0.03, 0.006, 0.002), 0, -0.085, 0.165, 0.3);
+    A('metal', new THREE.TorusGeometry(0.03, 0.004, 6, 18, Math.PI), 0, -0.07, 0.17, 0, Math.PI / 2, Math.PI); // trigger guard
+    for (const sz of [-0.5, 0.55]) A('metal', tube(0.007, 0.007, 0.02, 8), 0, big ? -0.1 : -0.08, sz, Math.PI / 2);
     A('park', rbox(0.03, 0.05, 0.025, 0.004), 0, 0.075, -0.12); A('park', rbox(0.03, 0.05, 0.025, 0.004), 0, 0.075, 0.08);
     scope(b, -0.02, 0.135, big);
   }
@@ -1019,9 +1085,9 @@ function makePuppet(idx, name) {
           legs[i].foot.rotation.x = -(legs[i].hip.rotation.x + legs[i].knee.rotation.x) * stance * 0.9 - Math.max(0, Math.sin(ph + 2.2)) * 0.45 * k * (1 - stance) + 0.1 * k * stance * Math.max(0, -Math.sin(ph));
         }
         st.land = Math.max(0, st.land - dt);
-        hipY = 0.82 - Math.abs(Math.cos(p)) * 0.05 * k - st.land * 0.3 + Math.sin(t * 1.8) * 0.006;
-        spX = 0.05 + run * 0.18 + st.land * 0.7;
-        spine.rotation.y = Math.sin(p) * 0.12 * k * (1 - st.spk * 0.5); hips.rotation.y = -Math.sin(p) * 0.09 * k;
+        hipY = 0.82 - Math.abs(Math.cos(p)) * (0.075 * k + 0.05 * run) - st.land * 0.3 + Math.sin(t * 1.8) * 0.006;
+        spX = 0.06 + k * 0.12 + run * 0.24 + st.land * 0.7 + Math.abs(Math.sin(p)) * 0.05 * k; // lean into the run, chest dips each footfall
+        spine.rotation.y = Math.sin(p) * 0.22 * k * (1 - st.spk * 0.3); hips.rotation.y = -Math.sin(p) * 0.16 * k; // shoulders counter-twist the hips
         // crouch: knees bent, hips down
         if (st.ck > 0.01) { for (const l of legs) { l.hip.rotation.x = lerp(l.hip.rotation.x, -1.0 + l.hip.rotation.x * 0.4, st.ck); l.knee.rotation.x = lerp(l.knee.rotation.x, 1.7, st.ck); l.foot.rotation.x = lerp(l.foot.rotation.x, -0.6, st.ck); } hipY -= st.ck * 0.33; spX += st.ck * 0.25; }
         // slide: lead leg out front, trailing knee tucked, body leaned back
@@ -1030,16 +1096,18 @@ function makePuppet(idx, name) {
       // smooth everything through critically damped followers: no snapping between poses
       const sm = Math.min(1, dt * 12), lean = st.acc * 0.018;
       st.hy = lerp(st.hy ?? hipY, hipY, Math.min(1, dt * 18)); st.sx = lerp(st.sx ?? spX, spX - st.flinch * 0.35 + lean + Math.sin(t * 2.1 + idx) * 0.012 * (1 - k), sm);
-      st.sz = lerp(st.sz || 0, (o.side || 0) * -0.12 * k + Math.sin(p) * 0.035 * k + (st.hitZ || 0), sm);
-      hips.position.y = st.hy; hips.rotation.x = hipX; spine.rotation.x = st.sx; spine.rotation.z = st.sz; hips.position.x = Math.sin(p) * 0.03 * k;
-      hips.rotation.z = -Math.sin(p) * 0.04 * k; // pelvis tilt with each step
-      head.rotation.x += -(st.sx + hipX) * 0.55 + Math.sin(p * 2) * 0.02 * k; // head stays level, small nod per step
+      st.sz = lerp(st.sz || 0, (o.side || 0) * -0.2 * k + Math.sin(p) * 0.07 * k + Math.max(-0.25, Math.min(0.25, (o.turn || 0) * speed * 0.004)) * (o.turnDir || 1) + (st.hitZ || 0), sm);
+      hips.position.y = st.hy; hips.rotation.x = hipX; spine.rotation.x = st.sx; spine.rotation.z = st.sz; hips.position.x = Math.sin(p) * 0.05 * k;
+      hips.rotation.z = -Math.sin(p) * 0.07 * k; // pelvis drops on the swing-leg side
+      head.rotation.x += -(st.sx + hipX) * 0.45 + Math.sin(p * 2) * 0.05 * k; head.position.y = 0.22 + Math.cos(p * 2) * 0.012 * k; // head stays level, small nod per step
       st.hitZ = (st.hitZ || 0) * Math.max(0, 1 - dt * 6);
       // gun handling: sprint carry tilts the gun across the chest; recoil kick; reload dip
       st.kick = Math.max(0, st.kick - dt * 8); if (o.fired) st.kick = 1;
       st.rel = lerp(st.rel, o.reload ? 1 : 0, kd);
-      arms.rotation.x += st.rel * 0.6 - st.kick * 0.14 - st.spk * 0.45;
-      arms.rotation.z = st.rel * 0.35 + st.spk * 0.35; arms.rotation.y = st.spk * 0.35;
+      // loose upper body: the carried gun bobs and sways with the stride, with a little lag (follow-through)
+      st.armY = lerp(st.armY || 0, Math.sin(p - 0.5) * 0.1 * k, Math.min(1, dt * 10)); st.armX = lerp(st.armX || 0, Math.cos(p * 2 - 0.6) * 0.06 * k + run * 0.1, Math.min(1, dt * 10));
+      arms.rotation.x += st.rel * 0.6 - st.kick * 0.14 - st.spk * 0.45 + st.armX;
+      arms.rotation.z = st.rel * 0.35 + st.spk * 0.35 + st.armY * 0.6; arms.rotation.y = st.spk * 0.35 + st.armY;
       gunMount.rotation.z = st.rel * 0.8 + st.spk * 0.4; gunMount.position.z = -0.45 + st.kick * 0.05;
       // mullet: springy bounce
       const hairT = 0.18 + Math.cos(p * 2) * 0.1 * k + (airborne ? -0.4 : 0) + spX * 0.5;
@@ -1822,7 +1890,7 @@ function updatePlayers(dt, t) {
     pl.deadT = pl.dead ? (pl.deadT || 0) + dt : 0;
     pl.p.setJet(jetT > 0, !!pl.jet, t);
     const turn = ((pl.lastYaw ?? r.rotation.y) - r.rotation.y) / Math.max(dt, 1e-3); pl.lastYaw = r.rotation.y;
-    pl.p.animate(dt, pl.speed, t, { turn: Math.abs(Math.atan2(Math.sin(turn * dt), Math.cos(turn * dt))) / Math.max(dt, 1e-3), hit: pl.hitFx, fwd, side, air: Math.abs(pl.vy) > 1.5 ? pl.vy : 0, dead: pl.dead, deadT: pl.deadT, fired: pl.fired, reload: pl.reload, crouch: pl.c === 1, slide: pl.c === 2, sprint: pl.speed > 7.6 });
+    pl.p.animate(dt, pl.speed, t, { turn: Math.abs(Math.atan2(Math.sin(turn * dt), Math.cos(turn * dt))) / Math.max(dt, 1e-3), hit: pl.hitFx, fwd, side, turnDir: -Math.sign(turn), air: Math.abs(pl.vy) > 1.5 ? pl.vy : 0, dead: pl.dead, deadT: pl.deadT, fired: pl.fired, reload: pl.reload, crouch: pl.c === 1, slide: pl.c === 2, sprint: pl.speed > 7.6 });
     // enemy footsteps you can hear (quiet when crouched, none when sliding or airborne)
     if (!pl.dead && pl.c !== 2 && Math.abs(pl.vy) < 1.5 && sp > 1.2) { pl.stepD = (pl.stepD || 0) + sp * dt; const stepL = sp > 7 ? 1.05 : 0.8; if (pl.stepD > stepL) { pl.stepD = 0; const d = r.position.distanceTo(me.pos); if (d < 28) footstep(r.position, (pl.c === 1 ? 0.25 : sp > 7 ? 1 : 0.65) * Math.pow(1 - d / 28, 1.6), false); } }
     pl.fired = false; pl.hitFx = false;
@@ -2119,6 +2187,33 @@ function setGfx(mode) {
   } else composer.passes[0] = basePass;
   const b = $('bGfx'); if (b) b.textContent = mode === 'ultra' ? 'GFX ULTRA' : mode === 'high' ? 'GFX HIGH' : 'GFX AUTO';
 }
+
+// ================= mirrors: a full-body copy of you that only the mirrors can see =================
+let selfP = null, mirFrame = -1, mirTick = 0;
+function setupMirrors() {
+  if (!MIRRORS.length) return;
+  for (const mir of MIRRORS) {
+    const orig = mir.onBeforeRender;
+    mir.onBeforeRender = function (r, sc, cam) {
+      if (mirFrame === mirTick) return; // render the reflection at most once per frame (post passes re-render the scene)
+      mirFrame = mirTick;
+      const vv = view.visible; view.visible = false; if (selfP) selfP.root.visible = !me.dead && mode === 'play';
+      orig.call(this, r, sc, cam);
+      view.visible = vv; if (selfP) selfP.root.visible = false;
+    };
+  }
+}
+function updateSelfPuppet(dt, t, speed) {
+  mirTick++;
+  const near = MIRRORS.some(m => m.position.distanceToSquared(me.pos) < 64);
+  if (!near || mode !== 'play') return;
+  if (!selfP) { selfP = makePuppet(myIdx || 0, myName || 'You'); selfP.tag.visible = false; selfP.root.visible = false; scene.add(selfP.root); for (const h of selfP.hitboxes) h.visible = false; }
+  selfP.setGun(curId()); selfP.root.position.copy(me.pos); selfP.root.rotation.y = me.yaw;
+  selfP.arms.rotation.x = me.pitch * 0.85; selfP.head.rotation.x = me.pitch * 0.45;
+  const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw), sp = Math.max(0.01, speed);
+  selfP.animate(dt, speed, t, { fwd: (me.vel.x * fx + me.vel.z * fz) / sp, side: (me.vel.x * -fz + me.vel.z * fx) / sp, air: me.onGround ? 0 : me.vel.y, dead: me.dead, fired: me.firedT > 0.1, reload: me.reloading > 0, crouch: me.crouch && me.slideT <= 0, slide: me.slideT > 0, sprint: sprinting });
+  selfP.root.visible = false; // only the mirrors switch it on, for their own render
+}
 // ================= networking: MQTT relay (works through any network, no sign-in) =================
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081'];
 let mq = null, brokerIdx = 0, base = '';
@@ -2336,6 +2431,7 @@ function captureEnv() {
   view.visible = false; cc.update(renderer, scene); view.visible = true;
   scene.environment = pmrem.fromCubemap(rt.texture).texture; scene.remove(cc);
 }
+setupMirrors();
 function lightingReady() { captureEnv(); bakeInteriorProbes(); if (gfx === 'ultra') setGfx('ultra'); warmShaders(); renderer.shadowMap.needsUpdate = true; }
 if (texPending === 0) lightingReady(); else texReady.push(lightingReady);
 if (!HIQ) $('bGfx').style.display = 'none';
@@ -2469,7 +2565,7 @@ function loop(now) {
     if (solo) updateBots(dt);
     hostJetRoll(dt);
     checkPickup(dt);
-    updateRockets(dt); updateCars(dt); updateBrass(dt); updateGore(dt);
+    updateRockets(dt); updateCars(dt); updateBrass(dt); updateGore(dt); updateSelfPuppet(dt, elapsed, speed);
     updatePlayers(dt, elapsed);
     sendT -= dt;
     if (sendT <= 0 && !solo && mq) {
