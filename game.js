@@ -661,7 +661,13 @@ const WEAPONS = {
   hornet:   { name: 'HORNET 9', cat: 'PISTOL', model: 'pistol', mag: 12, rate: 0.14, dmg: { head: 52, body: 26, legs: 18 }, hip: 0.018, ads: 0.006, readyT: 0.04, reload: 1.1, zoom: 65, auto: false, range: 90, fast: true, snd: 0, desc: 'Quick semi-auto sidearm.' },
   brick:    { name: 'BRICK .45', cat: 'PISTOL', model: 'revolver', mag: 6, rate: 0.38, dmg: { head: 100, body: 52, legs: 35 }, hip: 0.02, ads: 0.004, readyT: 0.06, reload: 1.9, zoom: 60, auto: false, range: 110, fast: true, snd: 1, desc: 'Big revolver. Two to the body.' },
   rocket:   { name: 'SKYBREAKER RL', cat: 'SECRET', model: 'rocket', mag: 1, rate: 0.9, dmg: { head: 0, body: 0, legs: 0 }, hip: 0.01, ads: 0, readyT: 0.1, reload: 1.4, zoom: 55, auto: false, range: 200, rocket: true, snd: 1, desc: 'Hidden up top.' },
+  // zombies-only arsenal (original designs)
+  knife:  { name: 'TRENCH KNIFE', cat: 'MELEE', model: 'knife', mag: 1, rate: 0.55, dmg: { head: 180, body: 150, legs: 150 }, hip: 0, ads: 0, readyT: 0, reload: 0, zoom: 70, auto: false, range: 2.4, melee: true, snd: 0, desc: 'Close and personal.' },
+  popper: { name: 'PLASMA POPPER', cat: 'WONDER', model: 'popper', mag: 20, rate: 0.28, dmg: { head: 900, body: 700, legs: 600 }, hip: 0.01, ads: 0.004, readyT: 0.05, reload: 2.0, zoom: 62, auto: false, range: 200, proj: true, reserve: 160, snd: 0, desc: 'Green plasma rings that pop on impact.' },
+  gale:   { name: 'GALE CANNON', cat: 'WONDER', model: 'gale', mag: 2, rate: 1.1, dmg: { head: 99999, body: 99999, legs: 99999 }, hip: 0, ads: 0, readyT: 0.05, reload: 2.6, zoom: 66, auto: false, range: 14, blast: true, reserve: 12, snd: 1, desc: 'A hurricane in a barrel.' },
+  coil:   { name: 'COILGUN', cat: 'WONDER', model: 'coil', mag: 15, rate: 0.32, dmg: { head: 1400, body: 1000, legs: 800 }, hip: 0.012, ads: 0.003, readyT: 0.08, reload: 2.2, zoom: 45, auto: false, range: 260, coil: true, reserve: 75, snd: 1, desc: 'Electric slugs that burst and chain.' },
 };
+const WONDER = ['popper', 'gale', 'coil'];
 const CLASS_IDS = ['kestrel', 'hawk', 'stitcher', 'ranger', 'wasp', 'vandal', 'hornet', 'brick'];
 
 
@@ -681,6 +687,9 @@ const GM = {
   red: M(0xff3b4f, 0.35, 0.2, { emissive: 0xff2040, emissiveIntensity: 0.6 }),
   dot: new THREE.MeshBasicMaterial({ color: 0xff3030 }),
   dark: M(0x08090a, 0.55, 0.5),
+  glowG: new THREE.MeshStandardMaterial({ color: 0x9dff7a, emissive: 0x4dff3a, emissiveIntensity: 2.2, roughness: 0.3 }),
+  glowB: new THREE.MeshStandardMaterial({ color: 0x9fe6ff, emissive: 0x3ab8ff, emissiveIntensity: 2.4, roughness: 0.3 }),
+  copper: M(0xc46a3a, 0.35, 0.95),
 };
 wearify(GM.metal, 1); wearify(GM.park, 0.8); wearify(GM.poly, 0.25, 0x5a5a58);
 // photoreal finishes: dark anodized metal, black polymer, and procedural edge wear where bevels catch (fwidth of the surface normal)
@@ -841,6 +850,28 @@ function makeGun(id) {
     A('chrome', rbox(0.016, 0.03, 0.03, 0.004), 0, 0.1, 0.1, 0.4);
     A('chrome', tube(0.006, 0.006, 0.2, 10), 0, 0.012, -0.19); A('chrome', tube(0.008, 0.008, 0.015, 10), 0, 0.012, -0.29); // ejector rod + tip
     A('dark', tube(0.009, 0.009, 0.004, 12), 0, 0.045, -0.392); A('chrome', rbox(0.008, 0.015, 0.012, 0.002), 0.032, 0.005, -0.035); // muzzle bore, cylinder release
+  } else if (kind === 'knife') {
+    A('chrome', prof([[0.0, 0.0], [-0.24, 0.006], [-0.3, 0.03, -0.27, 0.04], [-0.12, 0.035], [0.0, 0.028]], 0.008, { bevel: 0.003 }), 0, 0.0, 0);
+    A('metal', rbox(0.05, 0.06, 0.018, 0.006), 0, 0.012, 0.01); A('poly', prof([[0.02, -0.005], [0.14, -0.01], [0.15, 0.03], [0.02, 0.04]], 0.034), 0, -0.002, 0);
+    for (let i = 0; i < 4; i++) A('metal', tube(0.004, 0.004, 0.036, 6), 0, 0.016, 0.04 + i * 0.028, 0, Math.PI / 2);
+  } else if (kind === 'popper') { // retro plasma blaster: bulb chamber, cooling fins, glowing emitter
+    A('furn', lathe([[0.001, 0.12], [0.05, 0.12], [0.07, 0.06], [0.075, -0.02], [0.05, -0.08], [0.03, -0.12], [0.03, -0.2], [0.04, -0.22], [0.04, -0.25], [0.001, -0.25]], HIQ ? 28 : 18), 0, 0.03, 0);
+    for (let i = 0; i < 3; i++) A('metal', new THREE.TorusGeometry(0.045 - i * 0.006, 0.008, 8, 22), 0, 0.03, -0.1 - i * 0.04);
+    A('glowG', new THREE.SphereGeometry(0.03, 16, 12), 0, 0.03, -0.26); A('glowG', tube(0.02, 0.02, 0.16, 14), 0, 0.03, 0.0);
+    A('poly', prof([[0.04, -0.02], [0.1, -0.02], [0.14, -0.17], [0.09, -0.18], [0.05, -0.08]], 0.045)); A('metal', rbox(0.01, 0.03, 0.012, 0.003), 0, -0.05, 0.03, 0.3);
+    for (let i = 0; i < 4; i++) A('metal', rbox(0.004, 0.05, 0.03, 0.002), 0, 0.09, 0.08 - i * 0.04);
+  } else if (kind === 'gale') { // air-blast cannon: turbine bell, twin pressure tanks, ribbed barrel
+    A('furn', lathe([[0.001, 0.25], [0.06, 0.25], [0.07, 0.1], [0.06, -0.15], [0.09, -0.3], [0.16, -0.42], [0.17, -0.46], [0.15, -0.46], [0.08, -0.33], [0.001, -0.33]], HIQ ? 30 : 20), 0, 0.04, 0);
+    for (let i = 0; i < 5; i++) A('metal', new THREE.TorusGeometry(0.066, 0.01, 8, 24), 0, 0.04, -0.12 + i * 0.05);
+    for (const sx of [-1, 1]) { A('brass', tube(0.032, 0.032, 0.3, 16), sx * 0.09, 0.02, 0.05); A('metal', tube(0.034, 0.034, 0.02, 16), sx * 0.09, 0.02, -0.1); }
+    A('glowB', new THREE.TorusGeometry(0.12, 0.012, 8, 30), 0, 0.04, -0.42); A('poly', prof([[0.05, -0.03], [0.12, -0.03], [0.16, -0.2], [0.1, -0.21], [0.07, -0.1]], 0.05));
+  } else if (kind === 'coil') { // coil rifle: copper rings along a rail, capacitor pack, glowing core
+    A('furn', prof([[0.25, 0.0], [0.25, 0.08], [-0.15, 0.08], [-0.18, 0.04], [-0.18, -0.03], [0.1, -0.04], [0.25, -0.02]], 0.07));
+    A('metal', rbox(0.03, 0.03, 0.55, 0.008), 0, 0.03, -0.43); A('glowB', tube(0.008, 0.008, 0.56, 10), 0, 0.055, -0.43);
+    for (let i = 0; i < 9; i++) A('copper', new THREE.TorusGeometry(0.038, 0.011, 8, 22), 0, 0.04, -0.2 - i * 0.055);
+    A('poly', prof([[0.06, -0.03], [0.12, -0.03], [0.17, -0.2], [0.11, -0.21], [0.08, -0.1]], 0.055)); A('park', rbox(0.06, 0.12, 0.08, 0.01), 0, -0.06, -0.05);
+    A('glowB', rbox(0.02, 0.05, 0.05, 0.006), 0.035, -0.04, -0.05); scope(b, 0.02, 0.14, false);
+    A('furn', prof([[0.25, 0.07], [0.5, 0.06], [0.52, -0.12], [0.46, -0.13], [0.3, -0.02]], 0.06));
   } else if (kind === 'rocket') {
     A('furn', lathe([[0.001, 0.52], [0.1, 0.52], [0.11, 0.47], [0.088, 0.42], [0.085, -0.55], [0.1, -0.6], [0.104, -0.68], [0.001, -0.68]], HIQ ? 28 : 18), 0, 0.03, 0);
     A('red', lathe([[0.001, -0.62], [0.07, -0.62], [0.075, -0.68], [0.06, -0.76], [0.02, -0.85], [0.001, -0.86]], 18), 0, 0.03, -0.02);
@@ -920,11 +951,12 @@ function mergeRig(groups, skip) {
     }
   }
 }
-function makePuppet(idx, name) {
+function makePuppet(idx, name, opts = {}) {
+  const ZB = !!opts.zombie;
   const team = idx % 2, [col, col2] = TEAMCOL[team];
   const root = new THREE.Group();
   const cloth = { map: TP.cloth.map, normalMap: TP.cloth.normalMap, roughnessMap: TP.cloth.roughnessMap };
-  const fur = feltMat(FUR[idx % FUR.length]), shirt = feltMat(col, cloth), shirt2 = feltMat(col2, cloth), pants = feltMat(idx % 3 === 0 ? 0x4a6290 : idx % 3 === 1 ? 0x6a6a46 : 0x3e3e48, cloth);
+  const fur = feltMat(ZB ? [0x8fae6a, 0x7f9a80, 0xa3a86a, 0x6f8f78][idx % 4] : FUR[idx % FUR.length]), shirt = feltMat(ZB ? [0x6b5f52, 0x5a6470, 0x7a5a4a][idx % 3] : col, cloth), shirt2 = feltMat(ZB ? 0x3a3430 : col2, cloth), pants = feltMat(ZB ? 0x3a3a34 : idx % 3 === 0 ? 0x4a6290 : idx % 3 === 1 ? 0x6a6a46 : 0x3e3e48, cloth);
   const hair = feltMat(HAIR[(idx * 3 + 1) % HAIR.length]), noseM = feltMat(NOSES[idx % NOSES.length]), shoeM = feltMat(idx % 2 ? 0xf5f5f5 : 0x2a2a2a);
   const S = (m, r, x, y, z, sx = 1, sy = 1, sz = 1, parent) => { const o = new THREE.Mesh(_sph, m); o.scale.set(r * sx, r * sy, r * sz); o.position.set(x, y, z); parent.add(o); return o; };
   const Cap = (m, r, len, parent) => { const o = new THREE.Mesh(_cap, m); o.scale.set(r, (len + 2 * r) / 3, r); parent.add(o); return o; }; // capsule of radius r, total straight length len
@@ -935,8 +967,9 @@ function makePuppet(idx, name) {
   const torso = S(shirt, 0.26, 0, 0.27, 0, 1.0, 1.25, 0.8, spine);
   S(shirt2, 0.27, 0, 0.08, 0, 1.0, 0.45, 0.82, spine); // waistband
   const collar = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.04, 8, 18), shirt2); collar.rotation.x = Math.PI / 2; collar.position.y = 0.58; spine.add(collar);
-  // tactical kit: plate carrier with pouches, cummerbund, shoulder straps, radio with antenna, belt rig, knee pads (original design)
   const gear = new THREE.Group(); spine.add(gear);
+  if (!ZB) {
+  // tactical kit: plate carrier with pouches, cummerbund, shoulder straps, radio with antenna, belt rig, knee pads (original design)
   const vestC = [0x8f7d58, 0x5f6b48, 0x4a4f55][idx % 3];
   const vestM = new THREE.MeshStandardMaterial({ color: vestC, map: TP.cloth.map, normalMap: TP.cloth.normalMap, roughnessMap: TP.cloth.roughnessMap, roughness: 1 });
   const webM = new THREE.MeshStandardMaterial({ color: new THREE.Color(vestC).multiplyScalar(0.7), roughness: 1, map: TP.cloth.map });
@@ -952,6 +985,7 @@ function makePuppet(idx, name) {
   // team patch on the plate so teams still read at a glance
   const patch = G(new RoundedBoxGeometry(0.14, 0.08, 0.012, 2, 0.01), M(col, 0.5, 0.1, { emissive: col, emissiveIntensity: 0.35 }), 0, 0.44, -0.236);
   const badge = new THREE.Mesh(new THREE.CircleGeometry(0.028, 14), M(0xffffff, 0.4, 0.3, { emissive: 0xffffff, emissiveIntensity: 0.3 })); badge.position.set(0, 0.44, -0.2435); badge.rotation.y = Math.PI; spine.add(badge);
+  }
   // jetpack
   const jet = new THREE.Group(); jet.position.set(0, 0.3, 0.24); spine.add(jet); jet.visible = false;
   for (const sx of [-1, 1]) { const t = Cap(M(0xd8d8e0, 0.25, 0.85), 0.075, 0.26, jet); t.position.x = sx * 0.1; const nz = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.08, 10), M(0x333333, 0.4, 0.8)); nz.position.set(sx * 0.1, -0.24, 0); jet.add(nz); }
@@ -969,13 +1003,13 @@ function makePuppet(idx, name) {
   const eyes = [];
   for (const sx of [-1, 1]) {
     const e = S(PUP.white, 0.085, sx * 0.095, 0.17, -0.175, 1, 1.1, 0.8, head);
-    const p = new THREE.Mesh(_sph, PUP.pupil); p.scale.setScalar(0.034); head.add(p);
+    const p = new THREE.Mesh(_sph, ZB ? (PUP.zEye || (PUP.zEye = M(0xff2a1a, 0.3, 0, { emissive: 0xff2010, emissiveIntensity: 1.6 }))) : PUP.pupil); p.scale.setScalar(0.034); head.add(p);
     eyes.push({ c: e.position.clone(), p, ox: 0, oy: 0, vx: 0, vy: 0 });
     if (idx % 3 === 2) { const lid = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), fur); lid.position.copy(e.position); lid.rotation.x = -0.5; lid.scale.set(1.02, 1.1, 0.85); head.add(lid); }
     const brow = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.028, 0.03, 2, 0.012), hair); brow.position.set(sx * 0.1, 0.285, -0.16); brow.rotation.z = sx * -0.2; head.add(brow);
   }
   S(noseM, 0.068, 0, 0.07, -0.265, 1, 0.9, 1, head); // pom-pom nose
-  if (idx % 2 === 0) { const hsM = PUP.kit || M(0x1d1f22, 0.6, 0.2); for (const sx of [-1, 1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 16).rotateZ(Math.PI / 2), hsM); cup.position.set(sx * 0.26, 0.1, 0.0); head.add(cup); } const hb = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.014, 6, 24, Math.PI), hsM); hb.position.set(0, 0.1, 0); head.add(hb); const mic = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.2, 5), hsM); mic.rotation.set(Math.PI / 2 - 0.3, 0, 0.5); mic.position.set(-0.22, 0.03, -0.12); head.add(mic); }
+  if (idx % 2 === 0 && !ZB) { const hsM = PUP.kit || M(0x1d1f22, 0.6, 0.2); for (const sx of [-1, 1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 16).rotateZ(Math.PI / 2), hsM); cup.position.set(sx * 0.26, 0.1, 0.0); head.add(cup); } const hb = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.014, 6, 24, Math.PI), hsM); hb.position.set(0, 0.1, 0); head.add(hb); const mic = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.2, 5), hsM); mic.rotation.set(Math.PI / 2 - 0.3, 0, 0.5); mic.position.set(-0.22, 0.03, -0.12); head.add(mic); }
   const band = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.022, 8, 28), shirt); band.rotation.x = Math.PI / 2 + 0.2; band.position.set(0, 0.17, 0.01); head.add(band);
   // yarn mullet: tufty top, long in the back
   for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; S(hair, 0.07, Math.cos(a) * 0.1, 0.24 + (i % 2) * 0.02, Math.sin(a) * 0.1 + 0.02, 1, 0.8, 1, head); }
@@ -1109,6 +1143,12 @@ function makePuppet(idx, name) {
       arms.rotation.x += st.rel * 0.6 - st.kick * 0.14 - st.spk * 0.45 + st.armX;
       arms.rotation.z = st.rel * 0.35 + st.spk * 0.35 + st.armY * 0.6; arms.rotation.y = st.spk * 0.35 + st.armY;
       gunMount.rotation.z = st.rel * 0.8 + st.spk * 0.4; gunMount.position.z = -0.45 + st.kick * 0.05;
+      if (o.zombie) { // shambling undead: arms reach out, crooked head, lurching torso, claw swipe on attack
+        st.atk = Math.max(0, (st.atk || 0) - dt * 3); if (o.attack) st.atk = 1;
+        arms.rotation.x = -0.35 + Math.sin(t * 2.3 + idx) * 0.12 - Math.sin(st.atk * Math.PI) * 0.9; arms.rotation.y = Math.sin(p) * 0.15; arms.rotation.z = Math.sin(t * 1.7 + idx) * 0.1;
+        spine.rotation.z += Math.sin(p) * 0.14 + 0.08; spine.rotation.x += 0.18 + Math.sin(st.atk * Math.PI) * 0.3; head.rotation.z = 0.35 + Math.sin(t * 1.1 + idx) * 0.1; head.rotation.x += 0.2;
+        st.jaw = Math.max(st.jaw, 0.25 + Math.sin(t * 6 + idx) * 0.2);
+      }
       // mullet: springy bounce
       const hairT = 0.18 + Math.cos(p * 2) * 0.1 * k + (airborne ? -0.4 : 0) + spX * 0.5;
       st.hairV += ((hairT - st.hairA) * 90 - st.hairV * 9) * dt; st.hairA += st.hairV * dt; back.rotation.x = st.hairA;
@@ -1123,8 +1163,8 @@ function makePuppet(idx, name) {
 const view = new THREE.Group(); camera.add(view);
 const vMount = new THREE.Group(); view.add(vMount);
 const vGunCache = {};
-const VPOS = { pistol: [0.17, -0.16, -0.4, 0.75], revolver: [0.17, -0.16, -0.4, 0.72], smg: [0.18, -0.18, -0.44, 0.62], smg2: [0.18, -0.18, -0.44, 0.62], rocket: [0.22, -0.2, -0.4, 0.55], sniper: [0.2, -0.2, -0.44, 0.5], sniper2: [0.2, -0.2, -0.44, 0.5] };
-const HANDS = { ar: [[0, -0.14, 0.13], [0, -0.02, -0.45]], ar2: [[0, -0.14, 0.13], [0, -0.05, -0.5]], smg: [[0, -0.13, 0.08], [0, -0.03, -0.17]], smg2: [[0, -0.13, 0.08], [0, -0.13, -0.17]], pistol: [[0, -0.11, 0.06], [-0.045, -0.13, 0.04]], revolver: [[0, -0.11, 0.1], [-0.045, -0.14, 0.08]], sniper: [[0, -0.13, 0.19], [0, -0.06, -0.38]], sniper2: [[0, -0.15, 0.19], [0, -0.06, -0.4]], rocket: [[0, -0.15, 0.06], [0, -0.16, -0.27]] };
+const VPOS = { knife: [0.2, -0.2, -0.38, 0.9], popper: [0.18, -0.17, -0.42, 0.75], gale: [0.2, -0.2, -0.42, 0.6], coil: [0.2, -0.2, -0.44, 0.55], pistol: [0.17, -0.16, -0.4, 0.75], revolver: [0.17, -0.16, -0.4, 0.72], smg: [0.18, -0.18, -0.44, 0.62], smg2: [0.18, -0.18, -0.44, 0.62], rocket: [0.22, -0.2, -0.4, 0.55], sniper: [0.2, -0.2, -0.44, 0.5], sniper2: [0.2, -0.2, -0.44, 0.5] };
+const HANDS = { knife: [[0, -0.0, 0.08], [-0.25, -0.2, 0.1]], popper: [[0, -0.1, 0.06], [-0.05, -0.12, 0.04]], gale: [[0, -0.12, 0.08], [0, -0.0, -0.2]], coil: [[0, -0.12, 0.08], [0, -0.04, -0.3]], ar: [[0, -0.14, 0.13], [0, -0.02, -0.45]], ar2: [[0, -0.14, 0.13], [0, -0.05, -0.5]], smg: [[0, -0.13, 0.08], [0, -0.03, -0.17]], smg2: [[0, -0.13, 0.08], [0, -0.13, -0.17]], pistol: [[0, -0.11, 0.06], [-0.045, -0.13, 0.04]], revolver: [[0, -0.11, 0.1], [-0.045, -0.14, 0.08]], sniper: [[0, -0.13, 0.19], [0, -0.06, -0.38]], sniper2: [[0, -0.15, 0.19], [0, -0.06, -0.4]], rocket: [[0, -0.15, 0.06], [0, -0.16, -0.27]] };
 const vFur = feltMat(FUR[0]), vSleeve = feltMat(TEAMCOL[0][0]);
 function vArm(g0, hand, elbow) {
   const g = new THREE.Group(); g0.add(g);
@@ -1190,10 +1230,12 @@ let jetT = 0, jetThrust = false, rocketAvail = true;
 const keys = {};
 let firing = false, jumpHeld = false, touchCrouch = false, slideReq = false;
 const teamOf = idx => idx % 2;
-const isEnemy = pl => !settings.teams || teamOf(pl.idx) !== teamOf(myIdx);
+const isEnemy = pl => !settings.zm && (!settings.teams || teamOf(pl.idx) !== teamOf(myIdx));
 const nameOf = id => id === myId ? myName : (players.get(id)?.name || 'Puppet');
 const idxOf = id => id === myId ? myIdx : (players.get(id)?.idx ?? 1);
-const curW = () => WEAPONS[curId()];
+const FORGED = {}; // upgraded versions made by the Stitch Forge
+function forgedW(id) { const w = WEAPONS[id]; return FORGED[id] = FORGED[id] || { ...w, name: 'FORGED ' + w.name.split(' ')[0], dmg: { head: w.dmg.head * 3, body: w.dmg.body * 3, legs: w.dmg.legs * 3 }, mag: w.melee ? 1 : Math.ceil(w.mag * 1.5), reserve: Math.ceil((w.reserve || w.mag * 6) * 1.5), rate: w.rate * 0.85, forged: true }; }
+const curW = () => me.forged && me.forged[me.slot] ? forgedW(curId()) : WEAPONS[curId()];
 function curId() { return me.slot === 2 ? 'rocket' : me.loadout[me.slot]; }
 function rid() { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 8; i++) s += a[(Math.random() * a.length) | 0]; return s; }
 function loadClass() { try { const c = JSON.parse(localStorage.getItem('pb_class')); if (c && WEAPONS[c[0]] && WEAPONS[c[1]]) return c; } catch (e) { } return ['kestrel', 'hornet']; }
@@ -1261,6 +1303,8 @@ addEventListener('keydown', e => {
   if (mode !== 'play') return;
   if (e.code === 'Digit1') setSlot(0); else if (e.code === 'Digit2') setSlot(1); else if (e.code === 'Digit3' && me.rockets > 0) setSlot(2); else if (e.code === 'KeyQ') setSlot(me.slot === 0 ? 1 : 0);
   if (e.code === 'KeyR') startReload();
+  if (settings.zm && e.code === 'KeyE' && !was) zUse(false);
+  if (settings.zm && e.code === 'KeyV' && !was) zKnife();
   if ((e.code === 'KeyC' || e.code === 'ControlLeft') && !was && sprinting) slideReq = true;
   if (e.code === 'KeyL') openClass(true);
   if (e.code === 'Tab') { e.preventDefault(); $('board').style.display = 'block'; }
@@ -1309,6 +1353,7 @@ function setupTouch() {
   btn('tJump', () => { jumpHeld = true; jump(); }, () => { jumpHeld = false; });
   btn('tCrouch', () => { crouchTap(); $('tCrouch').classList.toggle('on', touchCrouch); });
   btn('tSwap', () => setSlot(me.slot === 0 ? 1 : me.slot === 1 ? (me.rockets > 0 ? 2 : 0) : 0)); btn('tReload', () => startReload());
+  btn('tUse', () => { ZM.useHeld = true; zUse(false); }, () => { ZM.useHeld = false; }); btn('tKnife', () => zKnife());
   tl.addEventListener('touchstart', e => {
     e.preventDefault(); audio();
     for (const t of e.changedTouches) {
@@ -1528,7 +1573,7 @@ const rayN = new THREE.Vector3(); let rayS = null;
 function rayWorld(o, d, far) {
   let best = far; rayS = null;
   for (const s of solids) {
-    if (s.max.y >= 29) continue; // invisible boundary barriers
+    if (s.max.y >= 29 || s.nb) continue; // invisible boundary barriers / see-through blockers
     let t0 = 0, t1 = best, ok = true, ax = 'y';
     for (const a of ['x', 'y', 'z']) {
       const inv = 1 / (d[a] || 1e-9); let ta = (s.min[a] - o[a]) * inv, tb = (s.max[a] - o[a]) * inv;
@@ -1572,6 +1617,7 @@ function explosion(p) {
 function setSlot(i) {
   if (me.dead || i === me.slot) return;
   if (i === 2 && me.rockets <= 0) return;
+  if (i < 2 && !me.loadout[i]) return;
   me.prevSlot = me.slot; me.slot = i; me.reloading = 0; me.cooldown = 0.3; me.swapT = 0.3; setScope(false);
   showVGun(); beep(500, 0.05, 0.08); updateHud();
 }
@@ -1581,10 +1627,11 @@ function startReload() {
   const w = curW();
   if (me.reloading > 0 || me.dead || w.rocket) return;
   if (me.ammo[me.slot] === w.mag) return;
+  if (settings.zm && (w.melee || me.reserve[me.slot] <= 0)) return;
   me.reloading = w.reload; setScope(false); reloadSound(curId()); updateHud();
 }
-function targetsList() { const t = []; for (const pl of players.values()) if (!pl.dead && isEnemy(pl)) t.push(...pl.p.hitboxes); return t; }
-function ownerOf(mesh) { for (const [id, pl] of players) if (pl.p.hitboxes.includes(mesh)) return id; return null; }
+function targetsList() { const t = []; if (settings.zm) for (const z of ZM.zs.values()) if (!z.dead && z.st) t.push(...z.p.hitboxes); for (const pl of players.values()) if (!pl.dead && isEnemy(pl)) t.push(...pl.p.hitboxes); return t; }
+function ownerOf(mesh) { if (mesh.userData.zid !== undefined) return 'z:' + mesh.userData.zid; for (const [id, pl] of players) if (pl.p.hitboxes.includes(mesh)) return id; return null; }
 function syncCamera() { camera.position.set(me.pos.x, me.pos.y + me.h - 0.15, me.pos.z); camera.rotation.set(me.pitch, me.yaw, 0); camera.updateMatrixWorld(true); for (const pl of players.values()) pl.p.root.updateMatrixWorld(true); }
 function tryFire(press) {
   if (mode !== 'play' || me.dead || classOpen) return;
@@ -1592,6 +1639,9 @@ function tryFire(press) {
   if (!press && !w.auto) return;
   if (me.cooldown > 0 || me.reloading > 0 || me.swapT > 0) return;
   if (w.rocket) { if (me.rockets <= 0) return; fireRocket(); return; }
+  if (settings.zm && ZM.forging > 0) return;
+  if (settings.zm && me.ammo[me.slot] <= 0 && me.reserve[me.slot] <= 0) { if (press) beep(900, 0.03, 0.08); return; }
+  if (settings.zm && zFire(w, id)) return;
   if (me.ammo[me.slot] <= 0) { startReload(); return; }
   me.ammo[me.slot]--; me.cooldown = w.rate; me.firedT = 0.12;
   const ready = me.scoped && me.scopeT >= w.readyT;
@@ -1616,14 +1666,15 @@ function tryFire(press) {
     }
   }
   if (Q.get("test")) window.__lastShot = { victim, zone, wallD, nh: hits.length, ready };
-  if (victim) { dealDamage(victim, w.dmg[zone], zone === 'head', id); sparks(end); }
-  else if (wallD < w.range) { const n = rayN.clone(), hs = rayS; if (hs && hs.car !== undefined) { sparks(end, 0xffd080, 6); carDamage(hs.car, w.dmg.body, myId); } else { sparks(end, 0xffe0a0, 3); bulletHole(end, n); } }
+  if (victim) { dealDamage(victim, w.dmg[zone], zone === 'head', id); sparks(end, String(victim).startsWith('z:') ? 0x5a1a12 : 0xff3b3b); }
+  if (w.coil && settings.zm) zCoilBlast(end, victim, w);
+  else if (wallD < w.range) { const n = rayN.clone(), hs = rayS; if (hs && hs.car !== undefined && !settings.zm) { sparks(end, 0xffd080, 6); carDamage(hs.car, w.dmg.body, myId); } else { sparks(end, 0xffe0a0, 3); bulletHole(end, n); } }
   const vg = vGun(id); vg.add(flash); flash.position.copy(vg.userData.muzzle); flash.updateMatrixWorld(true);
   const muzzle = new THREE.Vector3(); flash.getWorldPosition(muzzle);
-  tracer(muzzle, end);
+  tracer(muzzle, end, w.coil ? 0x8fd8ff : undefined);
   if (w.model !== 'revolver' && w.model !== 'rocket') { if (w.cat === 'SNIPER') setTimeout(() => ejectBrass(vg), 260); else ejectBrass(vg); }
   net({ t: 'fx', a: [origin.x, origin.y - 0.25, origin.z], b: [end.x, end.y, end.z], g: id });
-  gunSound(id); me.recoil = w.cat === 'SNIPER' ? 1 : w.cat === 'PISTOL' ? 0.55 : 0.35; me.recRoll = (Math.random() - 0.5) * (w.cat === 'SNIPER' ? 0.12 : 0.06);
+  if (w.coil) zSnd('coil'); else gunSound(id); me.recoil = w.cat === 'SNIPER' ? 1 : w.cat === 'PISTOL' ? 0.55 : 0.35; me.recRoll = (Math.random() - 0.5) * (w.cat === 'SNIPER' ? 0.12 : 0.06);
   // recoil: per-weapon climb with a little sideways wander; most of it recovers when you stop firing
   const kick = { SNIPER: 0.03, AR: 0.0085, SMG: 0.006, PISTOL: 0.014 }[w.cat] || 0.01, adsK = ready ? 0.65 : 1;
   me.pitch = Math.min(1.5, me.pitch + kick * adsK); me.yaw += (Math.random() - 0.45) * kick * 0.5 * adsK; recoilPool += kick * adsK;
@@ -1637,6 +1688,7 @@ function tryFire(press) {
 }
 function dealDamage(victim, dmg, head, gun) {
   hitMarker(head);
+  if (typeof victim === 'string' && victim.startsWith('z:')) { zHitLocal(+victim.slice(2), dmg, head, gun); return; }
   const pl = players.get(victim); if (!pl) return; pl.hitFx = true;
   if (pl.bot) damageBot(victim, dmg, head, gun);
   else net({ t: 'hit', to: victim, d: dmg, h: head ? 1 : 0, g: gun });
@@ -1690,6 +1742,7 @@ function updateRockets(dt) {
 
 // ================= damage / death / scoring =================
 function takeHit(d, head, gun, from) {
+  if (settings.zm) { zTakeHit(d); return; }
   if (me.dead || mode !== 'play' || roundOver) return;
   me.hp -= d; me.lastHurt = performance.now(); if (from && from !== myId) showDamageDir(from);
   $('dmg').style.opacity = 1; setTimeout(() => $('dmg').style.opacity = 0, 250);
@@ -1734,7 +1787,7 @@ function applyMyCamo(announce) {
     const el = $('camoToast'); el.textContent = `✦ ${CAMOS[lvl].at} KILL STREAK · ${CAMOS[lvl].name} CAMO ✦`; setTimeout(() => el.textContent = '', 2500);
     beep(660, 0.12, 0.15, 'triangle'); setTimeout(() => beep(990, 0.18, 0.15, 'triangle'), 120);
   }
-  for (const k in vGunCache) setGunCamo(vGunCache[k], lvl);
+  for (const k in vGunCache) setGunCamo(vGunCache[k], settings.zm ? (me.loadout.some((l, i) => l === k && me.forged[i]) ? 3 : 0) : lvl);
 }
 function teamScore(t) { let s = 0; for (const id in scores) if (teamOf(idxOf(id)) === t) s += scores[id]; return s; }
 function checkWin() {
@@ -1751,6 +1804,7 @@ function onWin(m) {
 }
 function onReset() { roundOver = false; scores = {}; points = {}; deaths = {}; streaks = {}; me.streak = 0; applyMyCamo(); respawn(); big('NEW ROUND · first to ' + settings.target, 1800); updateHud(); }
 function respawn() {
+  if (settings.zm) { zRespawn(); return; }
   if (pendingClass) { myClass = pendingClass; pendingClass = null; }
   me.loadout = myClass.slice(); me.slot = 0; me.rockets = 0;
   let best = SPAWNS[0], bd = -1;
@@ -1767,6 +1821,7 @@ let bigT = 0;
 function big(text, ms) { $('big').textContent = text; clearTimeout(bigT); bigT = setTimeout(() => $('big').textContent = '', ms); }
 function feed(text) { const d = document.createElement('div'); d.textContent = text; $('feed').prepend(d); while ($('feed').children.length > 5) $('feed').lastChild.remove(); setTimeout(() => d.remove(), 5000); }
 function updateHud() {
+  if (settings.zm) { zHud(); return; }
   const tgt = settings.target;
   $('mode').textContent = (settings.teams ? 'Red vs Blue' : 'Free for all') + ' · first to ' + tgt;
   if (settings.teams) {
@@ -2214,6 +2269,633 @@ function updateSelfPuppet(dt, t, speed) {
   selfP.animate(dt, speed, t, { fwd: (me.vel.x * fx + me.vel.z * fz) / sp, side: (me.vel.x * -fz + me.vel.z * fx) / sp, air: me.onGround ? 0 : me.vel.y, dead: me.dead, fired: me.firedT > 0.1, reload: me.reloading > 0, crouch: me.crouch && me.slideT <= 0, slide: me.slideT > 0, sprint: sprinting });
   selfP.root.visible = false; // only the mirrors switch it on, for their own render
 }
+// ================= ZOMBIES: co-op wave survival (original take on the genre) =================
+// Host runs the horde (spawns, pathing, attacks, rounds); everyone else mirrors 10 Hz snapshots.
+// Points are kept by each player: +10 a hit, +60 a kill, +100 a headshot kill, +130 a knife kill, +10 a plank.
+const ZM = { on: false, round: 0, toSpawn: 0, spawnT: 0, interT: 0, snapT: 0, nid: 1, zs: new Map(), pool: [], pens: [], doors: [], buys: [], spot: 0, boxUses: 0, boxMoveAt: 5, box: null, forge: null, over: false, checkT: 0, N: [], fields: new Map(), fieldT: 0, useT: 0, knifeT: 0, knifeCd: 0, kills: 0, balls: [], prompt: null, groanT: 2, forging: 0, built: false, pend: null };
+const ZCAP = IS_TOUCH ? 14 : 24;
+me.zpts = 0; me.reserve = [0, 0]; me.forged = [false, false];
+const zV = new THREE.Vector3(), zV2 = new THREE.Vector3();
+const zReserve = (id, forged) => forged ? forgedW(id).reserve : (WEAPONS[id].reserve || WEAPONS[id].mag * 5);
+
+// ---------- world helpers (dynamic: only built when a zombies match starts) ----------
+function zSolid(x0, y0, z0, x1, y1, z1, nb) { const s = { min: new THREE.Vector3(Math.min(x0, x1), y0, Math.min(z0, z1)), max: new THREE.Vector3(Math.max(x0, x1), y1, Math.max(z0, z1)) }; if (nb) s.nb = 1; solids.push(s); return s; }
+function zUnsolid(s) { const i = solids.indexOf(s); if (i >= 0) solids.splice(i, 1); }
+function zBox(parent, w, h, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; }
+function zLabel(text, color = '#ffe9a8', sc = 1) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d');
+  x.font = 'bold 44px Trebuchet MS, sans-serif'; x.textAlign = 'center'; x.lineWidth = 9; x.strokeStyle = '#000c'; x.strokeText(text, 256, 64); x.fillStyle = color; x.fillText(text, 256, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(2.4 * sc, 0.45 * sc, 1); return s;
+}
+// highest walkable top under (x,z) that is no more than a step above yh
+function floorAt(x, z, yh) { let best = -5; for (const s of solids) { if (s.nb || s.max.y >= 29) continue; const t = s.max.y; if (t > yh + 0.6 || t <= best) continue; if (x > s.min.x && x < s.max.x && z > s.min.z && z < s.max.z) best = t; } return best; }
+// segment vs boxes with a cheap bounding pre-test (nav building + zombie line of sight)
+function zClear(a, b, h) {
+  const ax = a.x, ay = a.y + h, az = a.z, dx = b.x - ax, dy = (b.y + h) - ay, dz = b.z - az;
+  const mnx = Math.min(ax, b.x), mxx = Math.max(ax, b.x), mny = Math.min(ay, ay + dy), mxy = Math.max(ay, ay + dy), mnz = Math.min(az, b.z), mxz = Math.max(az, b.z);
+  for (const s of solids) {
+    if (s.max.y >= 29 || s.max.x < mnx || s.min.x > mxx || s.max.z < mnz || s.min.z > mxz || s.max.y < mny || s.min.y > mxy) continue;
+    let t0 = 0, t1 = 1, ok = true;
+    for (let k = 0; k < 3; k++) {
+      const o = k === 0 ? ax : k === 1 ? ay : az, d = k === 0 ? dx : k === 1 ? dy : dz, lo = k === 0 ? s.min.x : k === 1 ? s.min.y : s.min.z, hi = k === 0 ? s.max.x : k === 1 ? s.max.y : s.max.z;
+      if (Math.abs(d) < 1e-9) { if (o <= lo || o >= hi) { ok = false; break; } continue; }
+      let ta = (lo - o) / d, tb = (hi - o) / d; if (ta > tb) { const q = ta; ta = tb; tb = q; }
+      if (ta > t0) t0 = ta; if (tb < t1) t1 = tb; if (t0 >= t1) { ok = false; break; }
+    }
+    if (ok) return false;
+  }
+  return true;
+}
+// a free spot for a machine: floor at y and nothing in the way of a w x d footprint
+function zFindSpot(x, y, z, w, d) {
+  for (const r of [0, 0.4, 0.8, 1.2, 1.6, 2.0]) for (let a = 0; a < (r ? 8 : 1); a++) {
+    const px = x + Math.cos(a * 0.785) * r, pz = z + Math.sin(a * 0.785) * r; const fy = floorAt(px, pz, y + 0.2);
+    if (Math.abs(fy - y) > 0.3) continue;
+    let hit = false; for (const s of solids) { if (s.max.y >= 29 || s.max.y <= fy + 0.12) continue; if (px + w / 2 + 0.1 > s.min.x && px - w / 2 - 0.1 < s.max.x && pz + d / 2 + 0.1 > s.min.z && pz - d / 2 - 0.1 < s.max.z && fy + 1.7 > s.min.y && fy + 0.12 < s.max.y) { hit = true; break; } }
+    if (!hit) return new THREE.Vector3(px, fy, pz);
+  }
+  return new THREE.Vector3(x, Math.max(0, floorAt(x, z, y + 0.2)), z);
+}
+
+// ---------- spawn pens: a boarded window you must keep repaired ----------
+const PEN_DEF = [[-30.8, 0, 1, 0], [30.8, 0, -1, 0], [14, -22.8, 0, 1], [-14, 22.8, 0, -1], [-5, -22.8, 0, 1], [5, 22.8, 0, -1]];
+function zBuildPen(i, cx, cz, dx, dz) {
+  const g = new THREE.Group(), ry = Math.atan2(dx, dz); g.position.set(cx, 0, cz); g.rotation.y = ry; scene.add(g);
+  const toW = (lx, lz, y = 0) => new THREE.Vector3(cx + lx * Math.cos(ry) + lz * Math.sin(ry), y, cz - lx * Math.sin(ry) + lz * Math.cos(ry));
+  const wall = MAT.sidingC || MAT.wood;
+  zBox(g, 0.2, 2.6, 2.4, wall, -1.4, 1.3, 0); zBox(g, 0.2, 2.6, 2.4, wall, 1.4, 1.3, 0); zBox(g, 3.1, 0.16, 2.7, MAT.deck || MAT.wood, 0, 2.68, 0.05);
+  zBox(g, 0.7, 2.6, 0.2, wall, -1.05, 1.3, 1.2); zBox(g, 0.7, 2.6, 0.2, wall, 1.05, 1.3, 1.2); zBox(g, 1.4, 0.6, 0.2, wall, 0, 0.3, 1.2); zBox(g, 1.4, 0.6, 0.2, wall, 0, 2.3, 1.2);
+  const trim = MAT.trim || MAT.white; zBox(g, 1.6, 0.1, 0.3, trim, 0, 0.62, 1.22); zBox(g, 1.6, 0.1, 0.3, trim, 0, 2.0, 1.22); zBox(g, 0.1, 1.5, 0.3, trim, -0.75, 1.3, 1.22); zBox(g, 0.1, 1.5, 0.3, trim, 0.75, 1.3, 1.22);
+  const dirt = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.12, 12), new THREE.MeshStandardMaterial({ color: 0x3b2e22, roughness: 1 })); dirt.position.set(0, 0.04, -0.3); g.add(dirt);
+  const planks = [];
+  for (let k = 0; k < 6; k++) { const p = zBox(g, 1.62, 0.17, 0.06, MAT.wood, 0, 0.78 + k * 0.215, 1.36); p.rotation.z = (k % 2 ? 1 : -1) * (0.12 + Math.random() * 0.12); p.rotation.y = (Math.random() - 0.5) * 0.1; p.userData.home = { y: p.position.y, rz: p.rotation.z }; planks.push(p); }
+  const c = [toW(-1.55, -1.25), toW(1.55, -1.25), toW(-1.55, 1.42), toW(1.55, 1.42)];
+  zSolid(Math.min(...c.map(v => v.x)), 0, Math.min(...c.map(v => v.z)), Math.max(...c.map(v => v.x)), 2.76, Math.max(...c.map(v => v.z)), true);
+  const pen = { i, g, planks, n: 6, rise: toW(0, -0.35), win: toW(0, 0.8), out: toW(0, 2.1), dir: new THREE.Vector3(dx, 0, dz), ry, node: -1 };
+  ZM.pens.push(pen); return pen;
+}
+function zSetPlanks(pen, n, fx) {
+  const was = pen.n; pen.n = Math.max(0, Math.min(6, n));
+  pen.planks.forEach((p, k) => { const on = k < pen.n; if (on && !p.visible) { p.position.y = p.userData.home.y + 0.6; p.userData.snap = 0.25; } p.visible = on; });
+  if (fx && pen.n < was) { const p = pen.planks[pen.n]; const wp = new THREE.Vector3(); p.getWorldPosition(wp); const fly = new THREE.Mesh(p.geometry, p.material); fly.position.copy(wp); fly.rotation.copy(p.rotation); fly.rotation.y += pen.ry; scene.add(fly); ZM.flying = ZM.flying || []; ZM.flying.push({ m: fly, v: pen.dir.clone().multiplyScalar(-2.5).setY(2.5), t: 1.2 }); zSnd('plank', zVol(wp)); }
+  if (n > was) zSnd('plank', 0.6);
+}
+
+// ---------- doors: debris you pay to clear; the other openings stay sealed ----------
+function zBuildDoors() {
+  const debris = (x, z, w, alongX, solid) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); if (!alongX) g.rotation.y = Math.PI / 2; scene.add(g);
+    for (let k = 0; k < 5; k++) { const p = zBox(g, w + 0.4, 0.2, 0.08, MAT.wood, (Math.random() - 0.5) * 0.1, 0.35 + k * 0.45, 0.2 * (k % 2 ? 1 : -1)); p.rotation.z = (Math.random() - 0.5) * 0.7; }
+    zBox(g, 0.75, 0.75, 0.75, MAT.crate || MAT.wood, -0.3, 0.375, 0); zBox(g, 0.6, 0.6, 0.6, MAT.crate || MAT.wood, 0.25, 0.3, 0.05).rotation.y = 0.4; zBox(g, 0.55, 0.55, 0.55, MAT.crate || MAT.wood, -0.1, 1.05, -0.02).rotation.y = -0.3;
+    const s = alongX ? zSolid(x - w / 2 - 0.05, 0, z - 0.32, x + w / 2 + 0.05, 2.5, z + 0.32) : zSolid(x - 0.32, 0, z - w / 2 - 0.05, x + 0.32, 2.5, z + w / 2 + 0.05);
+    return { g, s };
+  };
+  for (const [H, cost] of [[HN, 750], [HS, 1000]]) {
+    const d = debris(H.X(0), H.Z(4.85), 1.4, true); const lab = zLabel(`CLEAR DEBRIS · ${cost}`); lab.position.set(H.X(0), 2.75, H.Z(5.3)); scene.add(lab);
+    ZM.doors.push({ i: ZM.doors.length, ...d, lab, cost, open: false, p: new THREE.Vector3(H.X(0), 0, H.Z(4.85)), name: H === HN ? 'the north house' : 'the south house' });
+    debris(H.X(3), H.Z(-4.85), 1.2, true); debris(H.X(5.85), H.Z(-3), 1.2, false); // back + side doors: sealed for good
+    for (const [lx, lz, w, ax] of [[-3.8, 4.85, 1.8, 1], [3.8, 4.85, 1.8, 1], [-3, -4.85, 1.8, 1], [-5.85, 0, 1.6, 0], [5.85, 1, 1.6, 0]]) { // ground windows: invisible panes (bullets pass, puppets don't)
+      const x = H.X(lx), z = H.Z(lz); if (ax) zSolid(x - w / 2, 0.9, z - 0.2, x + w / 2, 2.4, z + 0.2, true); else zSolid(x - 0.2, 0.9, z - w / 2, x + 0.2, 2.4, z + w / 2, true);
+    }
+  }
+}
+function zOpenDoor(i, by) {
+  const d = ZM.doors[i]; if (!d || d.open) return; d.open = true; zUnsolid(d.s); scene.remove(d.lab);
+  d.fall = 1; boom(1, zVol(d.p)); sparks(d.p.clone().setY(1.2), 0xc8a070, 12);
+  feed(`${by === myId ? 'You' : nameOf(by)} opened ${d.name}`); zEdges(); renderer.shadowMap.needsUpdate = true;
+}
+
+// ---------- wall guns: chalk outline + the real gun mounted on the wall ----------
+const ZBUY = [[HN, 'brick', 750, -1.8, 0, 1], [HS, 'wasp', 1000, -1.8, 0, 1], [HN, 'stitcher', 1200, -1.8, 0, -1], [HS, 'ranger', 1400, -1.8, 0, -1], [HN, 'kestrel', 1500, 1.8, 1, -1], [HS, 'vandal', 1300, 1.8, 1, -1]];
+function zChalkTex(name, cost) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
+  x.strokeStyle = 'rgba(245,245,235,.85)'; x.fillStyle = 'rgba(245,245,235,.9)'; x.lineWidth = 5; x.lineCap = 'round';
+  for (let k = 0; k < 2; k++) { x.beginPath(); x.rect(30 + k * 3, 40 - k * 2, 452 - k * 4, 150 + k * 3); x.stroke(); }
+  for (let i = 0; i < 60; i++) { x.globalAlpha = 0.15; x.beginPath(); const px = 40 + Math.random() * 430, py = 50 + Math.random() * 130; x.moveTo(px, py); x.lineTo(px + Math.random() * 20 - 10, py + Math.random() * 6 - 3); x.stroke(); }
+  x.globalAlpha = 1; x.font = 'bold 34px Trebuchet MS, sans-serif'; x.textAlign = 'center'; x.fillText(name, 256, 226); x.fillText(String(cost), 256, 32);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function zBuildBuys() {
+  for (const [H, id, cost, lx, fl, side] of ZBUY) {
+    const y = fl ? F2 : 0, lz = side > 0 ? 5.02 : 4.66, n = new THREE.Vector3(0, 0, side * (H === HN ? 1 : -1));
+    const p = new THREE.Vector3(H.X(lx), y + 1.55, H.Z(lz));
+    const ch = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.8), new THREE.MeshStandardMaterial({ map: zChalkTex(WEAPONS[id].name, cost), transparent: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+    ch.position.copy(p); ch.lookAt(p.clone().add(n)); scene.add(ch);
+    const gun = makeGun(id); gun.scale.setScalar(0.9); gun.position.copy(p).addScaledVector(n, 0.07); gun.position.y += 0.02; gun.rotation.y = Math.atan2(n.x, n.z) + Math.PI / 2; scene.add(gun);
+    ZM.buys.push({ id, cost, p: p.clone().addScaledVector(n, 0.9).setY(y), y });
+  }
+}
+
+// ---------- Lucky Crate: a stitched mystery crate that hops between three spots ----------
+function zBuildBox() {
+  const g = new THREE.Group(); scene.add(g);
+  const body = new THREE.Group(); g.add(body);
+  zBox(body, 1.5, 0.62, 0.72, MAT.crate || MAT.wood, 0, 0.31, 0);
+  const felt = new THREE.MeshStandardMaterial({ color: 0x6b2fa0, roughness: 0.95 }), gold = M(0xffd23f, 0.35, 0.6, { emissive: 0xffb000, emissiveIntensity: 0.9 });
+  zBox(body, 0.5, 0.36, 0.02, felt, -0.35, 0.33, 0.37); zBox(body, 0.4, 0.3, 0.02, felt, 0.45, 0.3, 0.37);
+  const star = new THREE.Mesh(new THREE.CircleGeometry(0.13, 5), gold); star.position.set(-0.35, 0.33, 0.385); body.add(star);
+  const lid = new THREE.Group(); lid.position.set(0, 0.62, -0.36); g.add(lid); zBox(lid, 1.52, 0.1, 0.74, MAT.crate || MAT.wood, 0, 0.05, 0.36); const ls = new THREE.Mesh(new THREE.CircleGeometry(0.16, 5), gold); ls.rotation.x = -Math.PI / 2; ls.position.set(0, 0.101, 0.36); lid.add(ls);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 28, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x8fe8ff, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 16; g.add(beam);
+  const lab = zLabel('LUCKY CRATE · 950', '#bfefff', 0.7); lab.position.y = 1.45; g.add(lab);
+  const spots = [zFindSpot(-21, 0, -6.4, 1.6, 0.8), zFindSpot(HN.X(3.2), 0.08, HN.Z(-2.8), 1.6, 0.8), zFindSpot(HS.X(-3.4), F2, HS.Z(2.4), 1.6, 0.8)];
+  const moth = new THREE.Group(); { const sock = new THREE.MeshStandardMaterial({ color: 0x9a9a92, roughness: 1 }); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.55, 10), sock); moth.add(b); const h = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), sock); h.position.y = 0.33; h.scale.z = 1.3; moth.add(h); for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), MAT.dark || M(0x111111)); e.position.set(s * 0.07, 0.4, 0.17); moth.add(e); const w = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.25), new THREE.MeshStandardMaterial({ color: 0xc8c0b0, side: THREE.DoubleSide, roughness: 1 })); w.position.set(s * 0.28, 0.1, -0.05); w.rotation.y = s * 0.5; moth.add(w); } }
+  moth.visible = false; g.add(moth);
+  ZM.box = { g, lid, beam, lab, spots, moth, solid: null, st: 'idle', t: 0, w: null, by: null, gunM: null, guns: {}, mv: false, ns: 0 };
+  zPlaceBox(0);
+}
+function zPlaceBox(i) {
+  const B = ZM.box; ZM.spot = i; const s = B.spots[i]; B.g.position.copy(s); B.g.visible = true; B.g.scale.setScalar(1);
+  if (B.solid) zUnsolid(B.solid); B.solid = zSolid(s.x - 0.75, s.y, s.z - 0.36, s.x + 0.75, s.y + 0.68, s.z + 0.36);
+  renderer.shadowMap.needsUpdate = true;
+}
+function zBoxGun(id) { const B = ZM.box; if (!B.guns[id]) { const g = makeGun(id); g.scale.setScalar(0.85); g.visible = false; g.rotation.y = Math.PI / 2; B.g.add(g); B.guns[id] = g; } return B.guns[id]; }
+
+// ---------- Stitch Forge: the upgrade machine (upstairs, north house) ----------
+function zBuildForge() {
+  const s = zFindSpot(HN.X(0.6), F2, HN.Z(-2.2), 1.3, 0.9), g = new THREE.Group(); g.position.copy(s); g.rotation.y = HN.Z(1) > HN.Z(0) ? 0 : Math.PI; scene.add(g);
+  // a big vintage industrial sewing machine on a quilted cabinet (original design)
+  const RBX = (w, h, d, r, mat, x, y, z, par = g) => { const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; par.add(m); return m; };
+  const plum = std(TP.felt, { roughness: 1, color: 0x5a3270 }), enamel = M(0xe9dfc4, 0.28, 0.25), brass = M(0xd4a84a, 0.25, 0.95), steel = M(0xb8bcc4, 0.2, 0.95), glow = M(0xb36bff, 0.35, 0.1, { emissive: 0xa45cff, emissiveIntensity: 2.2 });
+  RBX(1.4, 0.92, 0.9, 0.06, plum, 0, 0.46, 0); RBX(1.46, 0.06, 0.96, 0.02, brass, 0, 0.94, 0);
+  for (const sx of [-0.45, 0.45]) RBX(0.5, 0.36, 0.03, 0.02, glow, sx, 0.5, 0.455);
+  RBX(1.2, 0.14, 0.5, 0.05, enamel, 0, 1.04, -0.05); // bed
+  RBX(0.3, 0.75, 0.42, 0.1, enamel, 0.42, 1.45, -0.05); // column
+  RBX(1.05, 0.28, 0.36, 0.12, enamel, 0.0, 1.86, -0.05); // arm
+  RBX(0.24, 0.42, 0.3, 0.08, enamel, -0.48, 1.7, -0.05); // head
+  for (const y of [1.7, 1.99]) RBX(1.07, 0.025, 0.38, 0.01, brass, 0, y, -0.05);
+  const needle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.34, 8), steel); needle.position.set(-0.48, 1.35, 0.02); g.add(needle);
+  const spool = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.16, 12), M(0xc4161c, 0.7, 0)); spool.position.set(0.15, 2.08, -0.05); g.add(spool);
+  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.045, 10, 28), brass); wheel.position.set(0.62, 1.62, -0.05); wheel.rotation.y = Math.PI / 2; g.add(wheel);
+  for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.54, 0.03), brass); sp.rotation.x = k * Math.PI / 3; wheel.add(sp); }
+  const lab = zLabel('STITCH FORGE · 5000', '#d9b8ff', 0.6); lab.position.set(0, 2.45, 0); g.add(lab);
+  zSolid(s.x - 0.7, s.y, s.z - 0.5, s.x + 0.7, s.y + 1.9, s.z + 0.5);
+  ZM.forge = { g, needle, wheel, p: s.clone() };
+}
+
+// ---------- nav graph: walkable points (street, yards, both floors, roofs, stairs) linked by clear lines ----------
+function zNavBuild() {
+  const N = ZM.N = [], P = new THREE.Vector3();
+  const add = (x, y, z, manual) => { N.push({ x, y, z, nb: [], manual }); return N.length - 1; };
+  const tryAdd = (x, y, z) => { const fy = floorAt(x, z, y + 0.3); if (Math.abs(fy - y) > 0.3) return -1; P.set(x, fy + 0.02, z); if (blocked(P, 1.6)) return -1; return add(x, fy, z); };
+  for (let x = -30.75; x <= 30.8; x += 1.5) for (let z = -22.5; z <= 22.51; z += 1.5) tryAdd(x, 0, z);
+  // fence gates: a node in each gap plus one either side, so narrow gaps always link up
+  for (const [x, z, ax] of [[-5, -7.9, 1], [2, -7.9, 1], [5, 7.9, 1], [-2, 7.9, 1], [-15, -15.65, 0], [5, -11.45, 0], [-5, 11.45, 0], [15, 15.65, 0]]) for (const o of [-1.1, 0, 1.1]) tryAdd(ax ? x : x + o, 0, ax ? z + o : z);
+  for (const H of [HN, HS]) {
+    for (const [y, lz0, lz1] of [[0.08, -4.2, 4.3], [F2, -4.2, 4.3], [F2, 5.3, 6.3], [ROOF, -4.2, 4.2]]) for (let lx = -5.1; lx <= 5.11; lx += 1.2) for (let lz = lz0; lz <= lz1 + 0.01; lz += 1.1) tryAdd(H.X(lx), y, H.Z(lz));
+    for (const lz of [6.1, 7.6, 9.0]) tryAdd(H.X(0), 0.2, H.Z(lz)); tryAdd(H.X(0), 0.08, H.Z(3.6)); // through the yard gate to the front door
+    // stair chains (manual links, no line test)
+    const chain = (pts) => { let prev = -1; for (const [lx, y, lz, man] of pts) { const i = add(H.X(lx), y, H.Z(lz), man); if (prev >= 0) { N[prev].nb.push(i); N[i].nb.push(prev); } prev = i; } };
+    const c1 = [[-5.2, 0.08, -2.75, false]]; for (let k = 0; k < 10; k++) c1.push([-5.2 + 0.7 * k, 0.34 * (k + 1), -4.0, true]); c1.push([2.3, F2, -3.95, false]); chain(c1);
+    const c2 = [[4.15, F2, 3.8, false]]; for (let k = 0; k < 10; k++) c2.push([5.2, F2 + 0.34 * (k + 1), 3.8 - 0.7 * k, true]); c2.push([5.1, ROOF, -3.5, false]); chain(c2);
+  }
+  for (const pen of ZM.pens) pen.node = add(pen.out.x, 0, pen.out.z);
+  zEdges();
+}
+function zEdges() {
+  const N = ZM.N, A = new THREE.Vector3(), B = new THREE.Vector3();
+  for (const n of N) n.nb = [];
+  // re-add manual stair links (each chain is contiguous in the list)
+  for (let i = 1; i < N.length; i++) if ((N[i].manual || N[i - 1].manual) && Math.hypot(N[i].x - N[i - 1].x, N[i].z - N[i - 1].z) < 1.6) { N[i].nb.push(i - 1); N[i - 1].nb.push(i); }
+  for (let i = 0; i < N.length; i++) { const a = N[i]; if (a.manual) continue;
+    for (let j = i + 1; j < N.length; j++) { const b = N[j]; if (b.manual) continue;
+      const d = Math.hypot(a.x - b.x, a.z - b.z); if (d > 2.6 || Math.abs(a.y - b.y) > 0.35 || d < 0.01) continue;
+      A.set(a.x, a.y, a.z); B.set(b.x, b.y, b.z);
+      if (!zClear(A, B, 0.4) || !zClear(A, B, 1.4)) continue;
+      let ok = true; for (const k of [0.33, 0.66]) { const mx = a.x + (b.x - a.x) * k, mz = a.z + (b.z - a.z) * k; if (Math.abs(floorAt(mx, mz, Math.max(a.y, b.y) + 0.2) - (a.y + (b.y - a.y) * k)) > 0.45) { ok = false; break; } }
+      if (ok) { a.nb.push(j); b.nb.push(i); }
+    } }
+  ZM.fields.clear();
+}
+function zNearestNode(p, maxD = 6) {
+  const N = ZM.N, c = [];
+  for (let i = 0; i < N.length; i++) { const n = N[i]; if (Math.abs(n.y - p.y) > 1.1) continue; const d = Math.hypot(n.x - p.x, n.z - p.z); if (d < maxD) c.push([d, i]); }
+  c.sort((a, b) => a[0] - b[0]);
+  for (let k = 0; k < Math.min(c.length, 6); k++) { const n = N[c[k][1]]; zV.set(n.x, n.y, n.z); if (c[k][0] < 0.8 || zClear(p, zV, 0.5)) return c[k][1]; }
+  return c.length ? c[0][1] : -1;
+}
+function zField(src) { // Dijkstra distances from src over the nav graph
+  const N = ZM.N, D = new Float64Array(N.length).fill(1e9); if (src < 0) return D; D[src] = 0;
+  const hd = [0], hi = [src]; // binary min-heap
+  const push = (d, i) => { let k = hd.length; hd.push(d); hi.push(i); while (k > 0) { const p = (k - 1) >> 1; if (hd[p] <= hd[k]) break; [hd[p], hd[k]] = [hd[k], hd[p]]; [hi[p], hi[k]] = [hi[k], hi[p]]; k = p; } };
+  const pop = () => { const d = hd[0], i = hi[0], ld = hd.pop(), li = hi.pop(); if (hd.length) { hd[0] = ld; hi[0] = li; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < hd.length && hd[l] < hd[m]) m = l; if (r < hd.length && hd[r] < hd[m]) m = r; if (m === k) break; [hd[m], hd[k]] = [hd[k], hd[m]]; [hi[m], hi[k]] = [hi[k], hi[m]]; k = m; } } return [d, i]; };
+  while (hd.length) {
+    const [d, i] = pop(); if (d > D[i]) continue; const a = N[i];
+    for (const j of a.nb) { const b = N[j], nd = d + Math.hypot(a.x - b.x, a.z - b.z) + Math.abs(a.y - b.y); if (nd < D[j]) { D[j] = nd; push(nd, j); } }
+  }
+  return D;
+}
+
+// ---------- zombies: puppets from a pool ----------
+function zAlloc(id) {
+  let p = ZM.pool.pop();
+  if (!p) { p = makePuppet(4 + (ZM.nid % 4), '', { zombie: true }); p.tag.visible = false; p.root.traverse(o => { if (o.isMesh) o.castShadow = false; }); scene.add(p.root); }
+  for (const h of p.hitboxes) h.userData.zid = id;
+  p.root.visible = true; p.head.visible = true;
+  const z = { id, p, pos: new THREE.Vector3(), tgt: new THREE.Vector3(), yaw: 0, tyaw: 0, st: 0, t: 0, hp: 150, dead: false, deadT: 0, spd: 1.5, run: 0, atk: 0, cd: 0, cur: -1, next: -1, losT: 0, los: false, prog: 0, stuckT: 0, lp: new THREE.Vector3(), seen: performance.now(), vis: 0, hitFx: false, fly: null, spdNow: 0 };
+  ZM.zs.set(id, z); return z;
+}
+function zRelease(z) { z.p.root.visible = false; z.p.root.position.set(0, -50, 0); for (const h of z.p.hitboxes) delete h.userData.zid; ZM.zs.delete(z.id); ZM.pool.push(z.p); }
+const zHP = r => r < 10 ? 150 + 100 * (r - 1) : Math.round(950 * Math.pow(1.1, r - 9));
+const zCount = (r, n) => Math.round((r < 5 ? [6, 8, 13, 18][r - 1] : 24 + (r - 5) * 3) * (1 + 0.5 * (n - 1)));
+function zTargets() { const t = []; if (!me.dead) t.push({ id: myId, pos: me.pos }); for (const pl of players.values()) if (!pl.bot && !pl.dead && pl.p.root.position.y > -20) t.push({ id: pl.id, pos: pl.p.root.position }); return t; }
+
+// ---------- host: rounds, spawns, brains ----------
+function zStartRound(r) {
+  ZM.round = r; ZM.toSpawn = zCount(r, 1 + [...players.values()].filter(p => !p.bot).length); ZM.spawnT = 2.5; ZM.interT = 0;
+  zcast({ t: 'zr', r });
+}
+function zSpawn() {
+  const T = zTargets(); let tot = 0; const w = ZM.pens.map(pen => { let d = 99; for (const t of T) d = Math.min(d, pen.out.distanceTo(t.pos)); const v = 1 / Math.pow(1 + d / 10, 2); tot += v; return v; });
+  let r = Math.random() * tot, pen = ZM.pens[0]; for (let k = 0; k < w.length; k++) { r -= w[k]; if (r <= 0) { pen = ZM.pens[k]; break; } }
+  const z = zAlloc(ZM.nid++); z.pen = pen; z.pos.copy(pen.rise).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.4)); z.tgt.copy(z.pos);
+  z.yaw = z.tyaw = Math.atan2(-pen.dir.x, -pen.dir.z); z.hp = zHP(ZM.round);
+  const R = ZM.round, roll = Math.random();
+  z.run = R >= 5 && roll < Math.min(0.7, 0.2 + (R - 5) * 0.1) ? 2 : R >= 3 && roll < 0.6 ? 1 : 0;
+  z.spd = [1.45 + Math.random() * 0.3, 2.9 + Math.random() * 0.4, 5.0 + Math.random() * 0.5][z.run];
+  ZM.toSpawn--;
+}
+function zHostDamage(i, d, head, gun, by) {
+  const z = ZM.zs.get(i); if (!z || z.dead) return;
+  z.hp -= d; z.hitFx = true;
+  if (z.hp <= 0) zcast({ t: 'zk', i, k: by, h: head ? 1 : 0, g: gun });
+}
+function zHostMsg(m) {
+  if (!ZM.on) return;
+  if (m.t === 'zh') zHostDamage(m.i, m.d, !!m.h, m.g, m.f);
+  else if (m.t === 'zrep') { const pen = ZM.pens[m.i]; if (pen && pen.n < 6) zcast({ t: 'zpl', i: m.i, n: pen.n + 1 }); }
+  else if (m.t === 'zbox') {
+    const B = ZM.box; if (B.st !== 'idle') { if (m.f !== myId) sendU(m.f, { t: 'zrefund', c: 950 }); else me.zpts += 950; return; }
+    ZM.boxUses++;
+    const mv = ZM.boxUses >= ZM.boxMoveAt && Math.random() < 0.45;
+    const have = m.have || []; const pool = [...CLASS_IDS, 'popper', 'gale', 'coil', 'coil'].filter(id => !have.includes(id));
+    const w = pool[(Math.random() * pool.length) | 0];
+    let ns = ZM.spot; if (mv) { ns = (ZM.spot + 1 + ((Math.random() * 2) | 0)) % 3; ZM.boxUses = 0; ZM.boxMoveAt = 4 + ((Math.random() * 4) | 0); }
+    zcast({ t: 'zboxr', by: m.f, w, mv: mv ? 1 : 0, ns });
+  }
+}
+function zSim(dt) {
+  if (ZM.over || ZM.round === 0) return;
+  ZM.checkT -= dt;
+  if (ZM.checkT <= 0) { ZM.checkT = 0.5; if (zTargets().length === 0) { zcast({ t: 'zover', r: ZM.round }); setTimeout(() => { if (ZM.on) zcast({ t: 'zreset' }); }, 8000); return; } }
+  let alive = 0; for (const z of ZM.zs.values()) if (!z.dead) alive++;
+  if (ZM.interT > 0) { ZM.interT -= dt; if (ZM.interT <= 0) zStartRound(ZM.round + 1); }
+  else {
+    ZM.spawnT -= dt;
+    if (ZM.toSpawn > 0 && alive < ZCAP && ZM.spawnT <= 0) { zSpawn(); ZM.spawnT = Math.max(0.45, 2.1 - ZM.round * 0.12); }
+    if (ZM.toSpawn <= 0 && alive === 0) { ZM.interT = 9; zcast({ t: 'zre', r: ZM.round }); }
+  }
+  const T = zTargets();
+  ZM.fieldT -= dt;
+  if (ZM.fieldT <= 0) { ZM.fieldT = 0.45; ZM.fields.clear(); for (const t of T) ZM.fields.set(t.id, zField(zNearestNode(t.pos))); }
+  const N = ZM.N;
+  for (const z of ZM.zs.values()) {
+    if (z.dead) continue;
+    z.atk = Math.max(0, z.atk - dt); z.cd = Math.max(0, z.cd - dt);
+    let goal = null, sp = 0;
+    if (z.st === 0) { z.t += dt; if (z.t > 1.5) { z.st = 1; z.t = 0; } }
+    else if (z.st === 1) { goal = z.pen.win; sp = 1.4; if (Math.hypot(goal.x - z.pos.x, goal.z - z.pos.z) < 0.12) { z.st = 2; z.t = 0; } }
+    else if (z.st === 2) {
+      z.tyaw = Math.atan2(-z.pen.dir.x, -z.pen.dir.z);
+      if (z.pen.n > 0) { z.t += dt; if (z.t > 1.25) { z.t = 0; z.atk = 0.7; zcast({ t: 'zpl', i: z.pen.i, n: z.pen.n - 1, x: 1 }); } }
+      else { z.st = 3; z.t = 0; }
+    } else if (z.st === 3) {
+      z.t += dt; const k = Math.min(1, z.t / 0.95); z.pos.lerpVectors(z.pen.win, z.pen.out, k); z.pos.y = Math.sin(k * Math.PI) * 0.75;
+      if (k >= 1) { z.st = 4; z.cur = z.pen.node; z.next = -1; }
+    } else {
+      let tg = null, td = 1e9; for (const t of T) { const d = t.pos.distanceTo(z.pos) + Math.abs(t.pos.y - z.pos.y) * 3; if (d < td) { td = d; tg = t; } }
+      if (tg) {
+        const dx = tg.pos.x - z.pos.x, dz = tg.pos.z - z.pos.z, dy = tg.pos.y - z.pos.y, d = Math.hypot(dx, dz);
+        if (d < 1.25 && Math.abs(dy) < 1.2) { // swipe: wind up, then connect if still close
+          z.tyaw = Math.atan2(-dx, -dz);
+          if (z.cd <= 0) { z.cd = 1.3; z.atk = 0.8; z.hitAt = 0.4; z.victim = tg.id; zcast({ t: 'zsw', i: z.id }); }
+        } else {
+          z.losT -= dt;
+          if (z.losT <= 0) { z.losT = 0.25 + Math.random() * 0.2; zV2.copy(tg.pos); z.los = Math.abs(dy) < 0.7 && d < 16 && zClear(z.pos, zV2, 0.45) && zClear(z.pos, zV2, 1.3); }
+          if (z.los) { goal = tg.pos; z.cur = -1; z.next = -1; }
+          else {
+            const F = ZM.fields.get(tg.id);
+            if (z.next < 0 || !F) { if (z.cur < 0) { z.cur = zNearestNode(z.pos, 8); z.next = z.cur; } else if (F) { let b = z.cur, bd = F[z.cur]; for (const j of N[z.cur].nb) if (F[j] < bd) { bd = F[j]; b = j; } z.next = b; } }
+            if (z.next >= 0) { const n = N[z.next]; goal = zV.set(n.x, n.y, n.z).clone(); if (Math.hypot(n.x - z.pos.x, n.z - z.pos.z) < 0.35) { z.cur = z.next; z.next = -1; if (F && F[z.cur] < 0.5) { z.los = true; z.losT = 0.4; } } }
+          }
+          sp = z.spd;
+        }
+        if (z.hitAt !== undefined && z.atk > 0 && z.atk <= z.hitAt) { const v = T.find(t => t.id === z.victim); if (v && v.pos.distanceTo(z.pos) < 1.7 && Math.abs(v.pos.y - z.pos.y) < 1.3) { if (v.id === myId) zTakeHit(40); else sendU(v.id, { t: 'zhit', d: 40 }); } z.hitAt = undefined; }
+      }
+      // stuck? drop the current route and re-acquire
+      z.stuckT += dt; if (z.stuckT > 1.5) { if (z.pos.distanceTo(z.lp) < 0.4 && sp > 0) { z.cur = -1; z.next = -1; z.los = false; z.losT = 0.6; } z.lp.copy(z.pos); z.stuckT = 0; }
+    }
+    if (goal && sp > 0) {
+      const dx = goal.x - z.pos.x, dz = goal.z - z.pos.z, d = Math.hypot(dx, dz);
+      if (d > 0.01) { const st = Math.min(d, sp * dt); z.pos.x += dx / d * st; z.pos.z += dz / d * st; z.tyaw = Math.atan2(-dx, -dz); }
+      z.spdNow = sp;
+    } else z.spdNow = 0;
+    if (z.st >= 4) { // floor follow (steps, stairs, falling off ledges)
+      const fy = floorAt(z.pos.x, z.pos.z, z.pos.y); if (fy > z.pos.y) z.pos.y = Math.min(fy, z.pos.y + dt * 6); else z.pos.y = Math.max(fy, z.pos.y - dt * 9);
+    }
+  }
+  // keep them from stacking into one blob
+  const arr = [...ZM.zs.values()].filter(z => !z.dead && z.st >= 4);
+  for (let i = 0; i < arr.length; i++) for (let j = i + 1; j < arr.length; j++) { const a = arr[i], b = arr[j]; const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz); if (d < 0.62 && d > 1e-4 && Math.abs(a.pos.y - b.pos.y) < 1) { const push = (0.62 - d) * 0.5; a.pos.x -= dx / d * push; a.pos.z -= dz / d * push; b.pos.x += dx / d * push; b.pos.z += dz / d * push; } }
+  ZM.snapT -= dt;
+  if (ZM.snapT <= 0 && !solo) { ZM.snapT = 0.1; const z = []; for (const q of ZM.zs.values()) if (!q.dead) z.push([q.id, +q.pos.x.toFixed(2), +q.pos.y.toFixed(2), +q.pos.z.toFixed(2), +q.tyaw.toFixed(2), q.st === 0 ? 0 : 4, q.atk > 0 ? 1 : 0, q.run, +q.spdNow.toFixed(1)]); broadcast({ t: 'zs', z, r: ZM.round, p: ZM.pens.map(p => p.n).join(''), d: ZM.doors.map(d => d.open ? 1 : 0).join(''), b: ZM.spot }); }
+}
+
+// ---------- everyone: messages ----------
+function zsend(m) { if (isHost) { m.f = myId; zHostMsg(m); } else net(m); }
+function zcast(m) { broadcast(m); m.f = m.f || myId; zOn(m); }
+function zOn(m) {
+  if (!ZM.on) return;
+  switch (m.t) {
+    case 'zs': {
+      if (isHost) return; const now = performance.now(); ZM.round = m.r;
+      // self-healing world state (a missed event can't leave barriers, doors or the crate out of sync)
+      if (m.p) ZM.pens.forEach((pen, i) => { const n = +m.p[i]; if (n !== pen.n) zSetPlanks(pen, n, n < pen.n); });
+      if (m.d) ZM.doors.forEach((d, i) => { if (m.d[i] === '1' && !d.open) zOpenDoor(i, m.f); });
+      if (m.b !== undefined && m.b !== ZM.spot && ZM.box.st === 'idle') zPlaceBox(m.b);
+      for (const e of m.z) { let z = ZM.zs.get(e[0]); if (!z) { z = zAlloc(e[0]); z.pos.set(e[1], e[2], e[3]); z.yaw = e[4]; z.st = e[5]; z.t = 0; } if (z.dead) continue; z.tgt.set(e[1], e[2], e[3]); z.tyaw = e[4]; if (z.st === 0 && e[5] === 4) z.st = 4; z.netAtk = e[6]; z.run = e[7]; z.spdNow = e[8]; z.seen = now; }
+      for (const z of ZM.zs.values()) if (!z.dead && now - z.seen > 1500) zRelease(z);
+      break;
+    }
+    case 'zsw': { const z = ZM.zs.get(m.i); if (z) { z.atk = 0.8; zSnd('swipe', zVol(z.pos)); } break; }
+    case 'zk': {
+      const z = ZM.zs.get(m.i); if (!z || z.dead) return; z.dead = true; z.deadT = 0; ZM.killed = (ZM.killed || 0) + 1;
+      const kp = m.k === myId ? me.pos : players.get(m.k)?.p.root.position || z.pos;
+      const dx = z.pos.x - kp.x, dz = z.pos.z - kp.z, L = Math.hypot(dx, dz) || 1;
+      if (m.g === 'gale') { z.p.setDeathDir(dx, dz, 3); z.fly = new THREE.Vector3(dx / L * 14, 7, dz / L * 14); }
+      else if (m.h && m.g !== 'popper') headBurst({ p: z.p }, kp); else z.p.setDeathDir(dx, dz, m.g === 'coil' || m.g === 'popper' ? 2 : 1);
+      if (m.g === 'coil') sparks(z.pos.clone().setY(z.pos.y + 1.2), 0x7fd4ff, 10); if (m.g === 'popper') sparks(z.pos.clone().setY(z.pos.y + 1.1), 0x7dff6a, 10);
+      if (m.k === myId) { const bonus = m.g === 'knife' ? 130 : m.h ? 100 : 60; me.zpts += bonus; ZM.kills++; pointsPopup([`+${bonus}`, m.g === 'knife' ? 'KNIFE KILL' : m.h ? 'HEADSHOT KILL' : 'KILL']); killSound(); updateHud(); }
+      break;
+    }
+    case 'zr': {
+      ZM.round = m.r; ZM.over = false; big(`ROUND ${m.r}`, 3200); zSnd('round');
+      if (me.dead) { zRespawn(); feed('You are back in the fight'); }
+      updateHud(); break;
+    }
+    case 'zre': feed(`Round ${m.r} survived`); zSnd('roundend'); big(`ROUND ${m.r} CLEARED`, 2500); break;
+    case 'zpl': { const pen = ZM.pens[m.i]; if (pen) zSetPlanks(pen, m.n, !!m.x); break; }
+    case 'zdoor': zOpenDoor(m.i, m.f); break;
+    case 'zboxr': zBoxStart(m); break;
+    case 'zboxt': { const B = ZM.box; if (B.st === 'ready' || B.st === 'spin') { B.st = 'close'; B.t = 0; } break; }
+    case 'zrefund': me.zpts += m.c; updateHud(); break;
+    case 'zhit': zTakeHit(m.d); break;
+    case 'zover': ZM.over = true; big(`GAME OVER · SURVIVED ${m.r} ROUND${m.r === 1 ? '' : 'S'}`, 7500); zSnd('roundend'); break;
+    case 'zreset': zReset(); break;
+    case 'zfx': zFx(m, false); break;
+    case 'zforge': if (m.f !== myId) { ZM.forging = 3; zSnd('forge'); } break;
+  }
+}
+function zWelcome() { return { r: ZM.round, d: ZM.doors.map(d => d.open ? 1 : 0), s: ZM.spot, p: ZM.pens.map(p => p.n) }; }
+
+// ---------- player side: getting hit, respawning, points ----------
+function zTakeHit(d) {
+  if (me.dead || mode !== 'play' || !ZM.on) return;
+  me.hp -= d; me.lastHurt = performance.now();
+  $('dmg').style.opacity = 1; setTimeout(() => $('dmg').style.opacity = 0, 300); beep(120, 0.15, 0.2, 'sawtooth'); me.recoil = Math.max(me.recoil, 0.5);
+  if (me.hp <= 0) { me.hp = 0; me.dead = true; setScope(false); me.zpts = Math.floor(me.zpts * 0.9); big('💀 YOU WENT DOWN · back next round if your team survives', 4000); }
+  updateHud();
+}
+const ZSPAWN = [[6, 0, 0.6], [7.5, 0, 2.6], [3, 0, -2.6], [-6, 0, -1.6], [5.5, 0, -2.8], [-6.5, 0, 0.4], [1.5, 0, 3.0], [-4.5, 0, -2.9]];
+function zRespawn() {
+  me.loadout = ['hornet', null]; me.forged = [false, false]; me.slot = 0; me.rockets = 0;
+  me.ammo = [WEAPONS.hornet.mag, 0]; me.reserve = [48, 0];
+  const s = ZSPAWN[myIdx % ZSPAWN.length]; me.pos.set(s[0], 0.1, s[2]); me.vel.set(0, 0, 0); me.yaw = Math.atan2(s[0], s[2]); me.pitch = 0;
+  me.hp = 100; me.dead = false; me.h = PH; me.crouch = false; me.slideT = 0; touchCrouch = false; me.reloading = 0; me.swapT = 0.3; me.streak = 0;
+  showVGun(); updateHud();
+}
+function zSpend(c) { if (me.zpts < c) { zSnd('deny'); feed(`Need ${c} points`); return false; } me.zpts -= c; zSnd('buy'); updateHud(); return true; }
+function zGive(id) {
+  let slot = me.loadout[1] ? me.slot : 1; if (me.slot === 2) slot = 0;
+  me.loadout[slot] = id; me.forged[slot] = false; me.ammo[slot] = WEAPONS[id].mag; me.reserve[slot] = zReserve(id, false);
+  setSlotForce(slot); big(WEAPONS[id].name, 1500);
+}
+
+// ---------- interaction (E / USE) ----------
+function zFindPrompt() {
+  if (me.dead) return null; const p = me.pos; let best = null, bd = 1e9;
+  const consider = (d, o) => { if (d < bd) { bd = d; best = o; } };
+  for (const d of ZM.doors) if (!d.open && Math.abs(p.y) < 1.2) consider(Math.hypot(d.p.x - p.x, d.p.z - p.z) - 0.4, { k: 'door', d, txt: `clear the debris [${d.cost}]` });
+  for (const b of ZM.buys) if (Math.abs(p.y - b.y) < 1.2) { const i = me.loadout.indexOf(b.id); consider(Math.hypot(b.p.x - p.x, b.p.z - p.z), { k: 'buy', b, txt: i >= 0 ? `buy ammo [${me.forged[i] ? 2500 : b.cost >> 1}]` : `buy ${WEAPONS[b.id].name} [${b.cost}]` }); }
+  const B = ZM.box; if (B && B.g.visible) { const d = Math.hypot(B.g.position.x - p.x, B.g.position.z - p.z); if (Math.abs(p.y - B.g.position.y) < 1.2) { if (B.st === 'idle') consider(d - 0.3, { k: 'box', txt: 'open the Lucky Crate [950]' }); else if (B.st === 'ready' && B.by === myId) consider(d - 0.3, { k: 'take', txt: `take ${WEAPONS[B.w].name}` }); } }
+  const F = ZM.forge; if (F && Math.abs(p.y - F.p.y) < 1.2 && me.slot < 2 && !ZM.forging) { const id = curId(); consider(Math.hypot(F.p.x - p.x, F.p.z - p.z) - 0.2, { k: 'forge', txt: me.forged[me.slot] ? 'weapon already forged' : `forge ${WEAPONS[id].name} [5000]` }); }
+  for (const pen of ZM.pens) if (pen.n < 6) consider(Math.hypot(pen.out.x - p.x, pen.out.z - p.z) - 0.6, { k: 'rep', pen, txt: 'rebuild barrier (+10)' });
+  return bd < 2.0 ? best : null;
+}
+function zUse(auto) {
+  const P = ZM.prompt; if (!P || me.dead || ZM.useT > 0) return;
+  if (auto && P.k !== 'rep') return;
+  ZM.useT = P.k === 'rep' ? 0.55 : 0.4;
+  if (P.k === 'door') { if (zSpend(P.d.cost)) { const m = { t: 'zdoor', i: P.d.i }; zcast(m); } }
+  else if (P.k === 'buy') {
+    const i = me.loadout.indexOf(P.b.id);
+    if (i >= 0) { const c = me.forged[i] ? 2500 : P.b.cost >> 1; const w = me.forged[i] ? forgedW(P.b.id) : WEAPONS[P.b.id]; if (me.ammo[i] === w.mag && me.reserve[i] === zReserve(P.b.id, me.forged[i])) return; if (zSpend(c)) { me.ammo[i] = w.mag; me.reserve[i] = zReserve(P.b.id, me.forged[i]); updateHud(); } }
+    else if (zSpend(P.b.cost)) zGive(P.b.id);
+  } else if (P.k === 'box') { if (zSpend(950)) zsend({ t: 'zbox', have: me.loadout.filter(Boolean) }); }
+  else if (P.k === 'take') { zGive(ZM.box.w); zcast({ t: 'zboxt' }); }
+  else if (P.k === 'forge') {
+    if (me.forged[me.slot]) return;
+    if (zSpend(5000)) { const slot = me.slot; ZM.forging = 3; zSnd('forge'); zcast({ t: 'zforge' }); vMount.visible = false; setTimeout(() => { me.forged[slot] = true; const id = me.loadout[slot]; me.ammo[slot] = forgedW(id).mag; me.reserve[slot] = zReserve(id, true); vMount.visible = true; showVGun(); big(forgedW(id).name, 1800); updateHud(); }, 3000); }
+  } else if (P.k === 'rep') { zsend({ t: 'zrep', i: P.pen.i }); me.zpts += 10; updateHud(); }
+}
+
+// ---------- the crate's show ----------
+function zBoxStart(m) {
+  const B = ZM.box; B.st = 'spin'; B.t = 0; B.w = m.w; B.by = m.by; B.mv = !!m.mv; B.ns = m.ns; zSnd('box', zVol(B.g.position));
+  if (m.mv && m.by === myId) { me.zpts += 950; }
+}
+function zBoxUpdate(dt) {
+  const B = ZM.box; if (!B) return; B.t += dt;
+  B.beam.material.opacity = 0.09 + Math.sin(elapsed * 2) * 0.03;
+  const showGun = (id) => { for (const k in B.guns) B.guns[k].visible = false; if (id) { const g = zBoxGun(id); g.visible = true; g.position.set(0, 0.75 + Math.min(1, B.t / 3) * 0.55, 0); B.gunM = g; } };
+  if (B.st === 'idle') { B.lid.rotation.x += (0 - B.lid.rotation.x) * Math.min(1, dt * 8); return; }
+  B.lid.rotation.x += (-1.7 - B.lid.rotation.x) * Math.min(1, dt * 6);
+  if (B.st === 'spin') {
+    const rate = 0.06 + Math.pow(B.t / 3.2, 2) * 0.35; B.cyc = (B.cyc || 0) - dt;
+    if (B.cyc <= 0) { B.cyc = rate; const ids = [...CLASS_IDS, ...WONDER]; showGun(ids[(Math.random() * ids.length) | 0]); }
+    if (B.t >= 3.2) {
+      if (B.mv) { B.st = 'moth'; B.t = 0; showGun(null); B.moth.visible = true; B.moth.position.set(0, 0.6, 0); if (B.by === myId) big('The crate is moving… points refunded', 2200); feed('The Lucky Crate is moving!'); }
+      else { B.st = 'ready'; B.t = 0; showGun(B.w); if (B.by === myId) feed(`Lucky Crate: ${WEAPONS[B.w].name}${WONDER.includes(B.w) ? ' ✦ WONDER WEAPON' : ''}`); }
+    }
+  } else if (B.st === 'ready') {
+    if (B.gunM) { B.gunM.position.y = 1.25 - Math.min(1, B.t / 9) * 0.55; B.gunM.rotation.y += dt * 0.6; }
+    if (B.t > 9) { B.st = 'close'; B.t = 0; }
+  } else if (B.st === 'close') { showGun(null); if (B.t > 0.6) B.st = 'idle'; }
+  else if (B.st === 'moth') {
+    B.moth.position.y = 0.6 + B.t * 1.4; B.moth.rotation.y += dt * 5; B.moth.children.forEach((c, k) => { if (k > 3) c.rotation.y = Math.sin(elapsed * 25) * 0.8; });
+    if (B.t > 2.6) { B.moth.visible = false; B.g.scale.setScalar(Math.max(0.01, 1 - (B.t - 2.6) * 2)); }
+    if (B.t > 3.2) { zPlaceBox(B.ns); B.st = 'idle'; feed('The Lucky Crate reappeared somewhere else'); }
+  }
+}
+
+// ---------- weapons: knife, Plasma Popper, Gale Cannon, Coilgun ----------
+function zKnife() {
+  if (me.dead || ZM.knifeCd > 0 || mode !== 'play' || ZM.forging) return;
+  ZM.knifeCd = 0.6; ZM.knifeT = 0.32; zSnd('knife');
+  const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw); let best = null, bd = 2.3;
+  for (const z of ZM.zs.values()) { if (z.dead || z.st === 0) continue; const dx = z.pos.x - me.pos.x, dz = z.pos.z - me.pos.z, d = Math.hypot(dx, dz); if (d < bd && Math.abs(z.pos.y - me.pos.y) < 1.3 && (dx * fx + dz * fz) / (d || 1) > 0.45) { bd = d; best = z; } }
+  if (best) { hitMarker(false); zHitLocal(best.id, 150, false, 'knife'); sparks(best.pos.clone().setY(best.pos.y + 1.2), 0x6a1010, 6); }
+}
+function zHitLocal(id, dmg, head, gun) {
+  const z = ZM.zs.get(id); if (!z || z.dead) return;
+  me.zpts += 10; z.hitFx = true; updateHud();
+  if (isHost) zHostDamage(id, dmg, head, gun, myId); else net({ t: 'zh', i: id, d: dmg, h: head ? 1 : 0, g: gun });
+}
+function zMuzzle() { const vg = vGun(curId()); vg.add(flash); flash.position.copy(vg.userData.muzzle); flash.updateMatrixWorld(true); const p = new THREE.Vector3(); flash.getWorldPosition(p); return p; }
+// popper and gale are handled here; returns true when it took the shot
+function zFire(w, id) {
+  if (!w.proj && !w.blast) return false;
+  if (me.ammo[me.slot] <= 0) { startReload(); return true; }
+  me.ammo[me.slot]--; me.cooldown = w.rate; me.firedT = 0.12; syncCamera();
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir); const origin = camera.getWorldPosition(new THREE.Vector3()), mz = zMuzzle();
+  if (w.proj) { const v = dir.clone().multiplyScalar(42); zBall(mz, v, true, w.dmg.body, id); net({ t: 'zfx', k: 'pop', a: mz.toArray().map(n => +n.toFixed(2)), v: v.toArray().map(n => +n.toFixed(2)) }); zSnd('pop'); me.recoil = 0.45; }
+  else {
+    zSnd('gale'); me.recoil = 1; camKick = 1; boom(1, 0.6);
+    for (const z of ZM.zs.values()) { if (z.dead || z.st === 0) continue; zV.copy(z.pos).setY(z.pos.y + 1.1).sub(origin); const d = zV.length(); if (d < w.range && zV.normalize().dot(dir) > 0.72) zHitLocal(z.id, w.dmg.body, false, 'gale'); }
+    zFx({ k: 'gale', a: mz.toArray(), d: dir.toArray() }, true); net({ t: 'zfx', k: 'gale', a: mz.toArray().map(n => +n.toFixed(2)), d: dir.toArray().map(n => +n.toFixed(3)) });
+  }
+  if (me.ammo[me.slot] <= 0) setTimeout(startReload, 250);
+  updateHud(); return true;
+}
+const zBallGeo = new THREE.SphereGeometry(0.11, 10, 8), zBallMat = new THREE.MeshBasicMaterial({ color: 0x9dff7a });
+function zBall(p, v, mine, dmg, id) { const m = new THREE.Mesh(zBallGeo, zBallMat); m.position.copy(p); scene.add(m); const halo = new THREE.Mesh(fxSphere, new THREE.MeshBasicMaterial({ color: 0x5dff4a, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); halo.scale.setScalar(0.25); m.add(halo); ZM.balls.push({ m, v: v.clone(), mine, dmg, id, t: 0 }); }
+function zBallsUpdate(dt) {
+  for (let i = ZM.balls.length - 1; i >= 0; i--) {
+    const b = ZM.balls[i]; b.t += dt; let hit = false;
+    for (let k = 0; k < 4 && !hit; k++) {
+      b.m.position.addScaledVector(b.v, dt / 4);
+      if (b.t > 3 || pointHitsWorld(b.m.position)) hit = true;
+      for (const z of ZM.zs.values()) if (!z.dead && z.st && Math.abs(b.m.position.y - z.pos.y - 1) < 1.1 && Math.hypot(b.m.position.x - z.pos.x, b.m.position.z - z.pos.z) < 0.45) hit = true;
+    }
+    if (hit) {
+      const p = b.m.position.clone(); scene.remove(b.m); ZM.balls.splice(i, 1);
+      part(p, 0.2, 2.6, 0.35, 0x7dff6a, true, new THREE.Vector3(), 0.8); sparks(p, 0x9dff7a, 10); zSnd('zap', zVol(p) * 0.6);
+      if (b.mine) for (const z of ZM.zs.values()) if (!z.dead && z.st && z.pos.clone().setY(z.pos.y + 1).distanceTo(p) < 2.4) zHitLocal(z.id, b.dmg, false, 'popper');
+    }
+  }
+}
+function zBolt(a, b, color = 0x8fd8ff) { // jagged lightning between two points
+  const pts = [a.clone()], n = 7; for (let k = 1; k < n; k++) { const q = a.clone().lerp(b, k / n); q.x += (Math.random() - 0.5) * 0.5; q.y += (Math.random() - 0.5) * 0.5; q.z += (Math.random() - 0.5) * 0.5; pts.push(q); } pts.push(b.clone());
+  const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color, transparent: true })); scene.add(l); fxList.push({ o: l, t: 0.25, max: 0.25 });
+}
+function zCoilBlast(end, victim, w) {
+  const hitIds = new Set(); if (victim && victim.startsWith && victim.startsWith('z:')) hitIds.add(+victim.slice(2));
+  const chain = [];
+  for (const z of ZM.zs.values()) { if (z.dead || !z.st || hitIds.has(z.id)) continue; const c = z.pos.clone().setY(z.pos.y + 1.1), d = c.distanceTo(end); if (d < 3) { hitIds.add(z.id); zHitLocal(z.id, Math.round(w.dmg.body * 0.7), false, 'coil'); } }
+  const cand = [...ZM.zs.values()].filter(z => !z.dead && z.st && !hitIds.has(z.id)).map(z => [z, z.pos.distanceTo(end)]).filter(e => e[1] < 9).sort((a, b) => a[1] - b[1]).slice(0, 3);
+  for (const [z] of cand) { zHitLocal(z.id, Math.round(w.dmg.body * 0.55), false, 'coil'); chain.push(z.pos.clone().setY(z.pos.y + 1.1)); }
+  const m = { k: 'coil', e: end.toArray().map(n => +n.toFixed(2)), c: chain.map(v => v.toArray().map(n => +n.toFixed(2))) };
+  zFx(m, true); net({ t: 'zfx', ...m });
+}
+function zFx(m, mine) {
+  if (m.k === 'pop' && !mine) { zBall(new THREE.Vector3(...m.a), new THREE.Vector3(...m.v), false, 0, 'popper'); zSnd('pop', zVol(new THREE.Vector3(...m.a))); }
+  else if (m.k === 'gale') {
+    const a = new THREE.Vector3(...m.a), d = new THREE.Vector3(...m.d);
+    for (let k = 0; k < 6; k++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3 + k * 0.5, 0.06, 6, 24), new THREE.MeshBasicMaterial({ color: 0xcfefff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false })); ring.position.copy(a).addScaledVector(d, 1 + k * 1.6); ring.lookAt(ring.position.clone().add(d)); scene.add(ring); fxList.push({ o: ring, t: 0.35 + k * 0.06, max: 0.35 + k * 0.06, grow: 0.5 }); }
+    if (!mine) zSnd('gale', zVol(a));
+  } else if (m.k === 'coil') {
+    const e = new THREE.Vector3(...m.e);
+    const s = new THREE.Mesh(fxSphere, new THREE.MeshBasicMaterial({ color: 0x7fd4ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); s.userData.shared = true; s.scale.setScalar(0.5); s.position.copy(e); scene.add(s); fxList.push({ o: s, t: 0.4, max: 0.4, grow: 2.2 });
+    sparks(e, 0xbfeaff, 14); for (let k = 0; k < 4; k++) zBolt(e, e.clone().add(new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 2, (Math.random() - 0.5) * 4)));
+    let prev = e; for (const c of m.c) { const v = new THREE.Vector3(...c); zBolt(prev, v); zBolt(prev, v, 0xffffff); prev = v; }
+    zSnd('zap', zVol(e)); if (boomLight) { boomLight.color.set(0x7fd4ff); boomLight.position.copy(e); boomLight.intensity = 25; setTimeout(() => { boomLight.intensity = 0; boomLight.color.set(0xff8a30); }, 120); }
+  }
+}
+
+// ---------- sounds ----------
+function zVol(p) { return Math.max(0.05, 1 - p.distanceTo(me.pos) / 40); }
+function zSnd(kind, vol = 1) {
+  if (!actx) return; const t = actx.currentTime;
+  if (kind === 'groan') { const f = 65 + Math.random() * 55; tone(t, 0.9, { f, f2: f * 0.7, type: 'sawtooth', vol: 0.06 * vol }); nz(t, 0.85, { type: 'bandpass', f: 420 + Math.random() * 380, f2: 260, q: 4, vol: 0.2 * vol, attack: 0.08 }); }
+  else if (kind === 'pop') { tone(t, 0.2, { f: 1500, f2: 260, type: 'square', vol: 0.14 * vol }); tone(t, 0.25, { f: 700, f2: 1400, type: 'sine', vol: 0.12 * vol }); nz(t, 0.1, { type: 'highpass', f: 3000, vol: 0.1 * vol }); }
+  else if (kind === 'gale') { nz(t, 1.3, { type: 'lowpass', f: 3500, f2: 140, vol: 0.9 * vol, attack: 0.01 }); tone(t, 0.7, { f: 110, f2: 28, vol: 0.6 * vol }); nz(t, 0.5, { type: 'bandpass', f: 600, f2: 2400, q: 1, vol: 0.4 * vol }); }
+  else if (kind === 'zap') { nz(t, 0.35, { type: 'bandpass', f: 2500, f2: 6500, q: 1.5, vol: 0.35 * vol }); tone(t, 0.3, { f: 95, f2: 45, type: 'square', vol: 0.12 * vol }); for (let k = 0; k < 5; k++) nz(t + k * 0.04, 0.03, { type: 'highpass', f: 5000, vol: 0.2 * vol }); }
+  else if (kind === 'coil') { tone(t, 0.18, { f: 300, f2: 2200, type: 'sawtooth', vol: 0.14 }); nz(t, 0.25, { type: 'bandpass', f: 3500, q: 2, vol: 0.35 }); tone(t, 0.25, { f: 70, f2: 40, vol: 0.4 }); }
+  else if (kind === 'plank') { nz(t, 0.16, { type: 'bandpass', f: 850, q: 2, vol: 0.4 * vol }); tone(t, 0.09, { f: 170, f2: 80, vol: 0.35 * vol }); }
+  else if (kind === 'buy') { tone(t, 0.1, { f: 660, type: 'triangle', vol: 0.15 }); tone(t + 0.09, 0.16, { f: 990, type: 'triangle', vol: 0.15 }); }
+  else if (kind === 'deny') tone(t, 0.18, { f: 140, type: 'square', vol: 0.1 });
+  else if (kind === 'round') { [196, 233, 294, 233, 392].forEach((f, i) => tone(t + i * 0.28, 0.5, { f, type: 'triangle', vol: 0.12 })); tone(t, 1.8, { f: 49, type: 'sawtooth', vol: 0.05 }); }
+  else if (kind === 'roundend') [392, 330, 294, 262].forEach((f, i) => tone(t + i * 0.3, 0.45, { f, type: 'triangle', vol: 0.12 }));
+  else if (kind === 'box') { for (let i = 0; i < 14; i++) tone(t + i * 0.22, 0.12, { f: 520 + ((i * 7) % 5) * 90, type: 'triangle', vol: 0.07 * vol }); }
+  else if (kind === 'forge') { for (let i = 0; i < 20; i++) nz(t + i * 0.13, 0.08, { type: 'bandpass', f: 1800, q: 4, vol: 0.15 }); tone(t, 2.8, { f: 80, f2: 160, type: 'sawtooth', vol: 0.06 }); tone(t + 2.8, 0.5, { f: 880, f2: 1760, type: 'triangle', vol: 0.15 }); }
+  else if (kind === 'swipe') nz(t, 0.14, { type: 'bandpass', f: 1500, f2: 500, q: 1, vol: 0.35 * vol });
+  else if (kind === 'knife') nz(t, 0.12, { type: 'highpass', f: 2500, f2: 6000, vol: 0.25 });
+}
+
+// ---------- per frame (everyone) ----------
+function zUpdate(dt, t) {
+  if (!ZM.on) return;
+  if (isHost) zSim(dt);
+  ZM.useT = Math.max(0, ZM.useT - dt); ZM.knifeCd = Math.max(0, ZM.knifeCd - dt);
+  // zombie bodies
+  for (const z of [...ZM.zs.values()]) {
+    if (!isHost && !z.dead) { z.pos.lerp(z.tgt, Math.min(1, dt * 10)); }
+    if (z.dead) { z.deadT += dt; if (z.fly) { z.pos.addScaledVector(z.fly, dt); z.fly.y -= 18 * dt; const fy = floorAt(z.pos.x, z.pos.z, z.pos.y + 0.5); if (z.pos.y < fy) { z.pos.y = fy; z.fly = null; } } if (z.deadT > 3.2) { zRelease(z); continue; } }
+    let dy = z.tyaw - z.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); z.yaw += dy * Math.min(1, dt * 8);
+    z.t2 = (z.t2 || 0) + dt; const rise = z.st === 0 ? Math.min(1, z.t2 / 1.5) : 1;
+    const r = z.p.root; r.position.set(z.pos.x, z.pos.y - (1 - rise) * 1.7, z.pos.z); r.rotation.y = z.yaw;
+    if (z.st === 0 && Math.random() < dt * 8) part(z.pos.clone().setY(0.1), 0.06, 0.18, 0.6, 0x3b2e22, false, new THREE.Vector3((Math.random() - 0.5) * 2, 2.5, (Math.random() - 0.5) * 2), 1, 9);
+    const atk = isHost ? z.atk > 0 || z.st === 2 && z.atk > 0 : z.atk > 0 || z.netAtk;
+    if (!isHost) z.atk = Math.max(0, z.atk - dt);
+    z.p.animate(dt, z.dead ? 0 : z.spdNow, t + z.id, { zombie: true, attack: atk, fwd: 1, side: 0, dead: z.dead, deadT: z.deadT, hit: z.hitFx, sprint: z.run === 2 && z.spdNow > 4 });
+    z.hitFx = false;
+  }
+  // groans from whoever is closest
+  ZM.groanT -= dt; if (ZM.groanT <= 0) { ZM.groanT = 0.7 + Math.random() * 1.6; let c = null, cd = 30; for (const z of ZM.zs.values()) if (!z.dead) { const d = z.pos.distanceTo(me.pos); if (d < cd && Math.random() < 0.6) { cd = d; c = z; } } if (c) zSnd('groan', zVol(c.pos) * (c.run === 2 ? 1.3 : 1)); }
+  // flying planks, debris falling away
+  if (ZM.flying) for (let i = ZM.flying.length - 1; i >= 0; i--) { const f = ZM.flying[i]; f.t -= dt; f.v.y -= 12 * dt; f.m.position.addScaledVector(f.v, dt); f.m.rotation.x += dt * 6; if (f.t <= 0) { scene.remove(f.m); ZM.flying.splice(i, 1); } }
+  for (const pen of ZM.pens) for (const p of pen.planks) if (p.visible && p.position.y > p.userData.home.y) p.position.y = Math.max(p.userData.home.y, p.position.y - dt * 3);
+  for (const d of ZM.doors) if (d.fall > 0) { d.fall -= dt; d.g.position.y -= dt * 3; d.g.rotation.x += dt * 0.6; if (d.fall <= 0) d.g.visible = false; }
+  zBoxUpdate(dt); zBallsUpdate(dt);
+  // forge machine
+  if (ZM.forge) { ZM.forge.wheel.rotation.x += dt * (ZM.forging > 0 ? 14 : 0.8); ZM.forge.needle.position.y = 1.48 + (ZM.forging > 0 ? Math.sin(t * 40) * 0.08 : 0); if (ZM.forging > 0) { ZM.forging -= dt; if (Math.random() < dt * 20) sparks(ZM.forge.p.clone().setY(ZM.forge.p.y + 1.1), 0xd9b8ff, 2); } }
+  // knife slash on the viewmodel
+  const kg = vGunCache.knife;
+  if (ZM.knifeT > 0) { ZM.knifeT -= dt; const k = 1 - ZM.knifeT / 0.32; for (const id in vGunCache) vGunCache[id].visible = id === 'knife'; const g = vGun('knife'); g.rotation.set(-0.3 + Math.sin(k * Math.PI) * 0.6, 0.9 - k * 1.8, -0.4 + k * 0.6); if (ZM.knifeT <= 0) { g.rotation.set(0, 0, 0); showVGun(); } }
+  else if (kg && kg.visible && curId() !== 'knife') kg.visible = false;
+  // prompt + held USE for repairs
+  ZM.prompt = zFindPrompt(); const pr = $('zprompt');
+  const txt = ZM.prompt ? `${IS_TOUCH ? 'Tap USE to' : 'Press E to'} ${ZM.prompt.txt}` : '';
+  if (pr.textContent !== txt) pr.textContent = txt;
+  if (IS_TOUCH) $('tUse').style.opacity = ZM.prompt ? 1 : 0.35;
+  if ((keys.KeyE || ZM.useHeld) && ZM.prompt && ZM.prompt.k === 'rep') zUse(true);
+}
+
+// ---------- start / reset ----------
+function zInit() {
+  if (ZM.on) return; ZM.on = true;
+  rocketAvail = false; rocketPickup.visible = false; jetT = 0;
+  if (!ZM.built) { ZM.built = true; PEN_DEF.forEach((d, i) => zBuildPen(i, ...d)); zBuildDoors(); zBuildBuys(); zBuildBox(); zBuildForge(); zNavBuild(); }
+  for (let k = 0; k < 6; k++) { const z = zAlloc(-1 - k); zRelease(z); }
+  me.zpts = 500; ZM.kills = 0;
+  const W = ZM.pend; ZM.pend = null;
+  if (W) { ZM.round = W.r; (W.d || []).forEach((o, i) => { if (o) zOpenDoor(i, hostId); }); if (W.s) zPlaceBox(W.s); (W.p || []).forEach((n, i) => ZM.pens[i] && zSetPlanks(ZM.pens[i], n)); }
+  $('zprompt').style.display = 'block'; if (IS_TOUCH) { $('tUse').style.display = ''; $('tKnife').style.display = ''; }
+  $('bClass2').style.display = 'none'; $('help').textContent = 'WASD move · mouse aim/shoot · E use/buy · V knife · R reload · Q swap · C crouch/slide · TAB points';
+  if (isHost && ZM.round === 0) setTimeout(() => { if (ZM.on && ZM.round === 0) zStartRound(1); }, 4000);
+  renderer.shadowMap.needsUpdate = true;
+}
+function zReset() {
+  for (const z of [...ZM.zs.values()]) zRelease(z);
+  for (const d of ZM.doors) if (d.open) { d.open = false; d.fall = 0; d.g.position.y = 0; d.g.rotation.x = 0; d.g.visible = true; solids.push(d.s); scene.add(d.lab); }
+  for (const pen of ZM.pens) zSetPlanks(pen, 6); ZM.box.st = 'idle'; zPlaceBox(0); ZM.boxUses = 0;
+  zEdges(); ZM.round = 0; ZM.over = false; ZM.toSpawn = 0; ZM.interT = 0; me.zpts = 500; ZM.kills = 0;
+  zRespawn(); big('NEW GAME · get ready', 2500);
+  if (isHost) setTimeout(() => { if (ZM.on && ZM.round === 0) zStartRound(1); }, 3500);
+}
+function zHud() {
+  $('mode').textContent = 'Zombies · co-op';
+  $('score').innerHTML = `<div class="zround">${ZM.round || '–'}</div>`;
+  const rows = [[myId, myName, me.zpts, ZM.kills, me.dead], ...[...players].filter(([, p]) => !p.bot).map(([id, p]) => [id, p.name, p.zp || 0, p.zk || 0, p.dead])].sort((a, b) => b[2] - a[2]);
+  $('board').innerHTML = `<div class="hd"><span>#</span><span>ROUND ${ZM.round}</span><span>POINTS</span><span>KILLS</span><span></span></div>` + rows.map(([id, n, pts, k, dd], r) => `<div class="${id === myId ? 'mine' : ''}" style="color:#ffe9a8"><span>${r + 1}</span><span>${escapeHtml(n)}${dd ? ' 💀' : ''}</span><span>${pts}</span><span>${k}</span><span></span></div>`).join('');
+  $('myPts').textContent = me.zpts + ' PTS';
+  const hp = Math.max(0, Math.round(me.hp)); $('hp').style.width = hp + '%'; $('hpNum').textContent = hp; $('hp').style.background = hp > 50 ? '#7dff8a' : hp > 25 ? '#ffd23f' : '#ff4d4d';
+  const w = curW();
+  const count = me.reloading > 0 ? '<small>RELOADING</small>' : `${me.ammo[me.slot]}<small> / ${me.reserve[me.slot]}</small>`;
+  const slots = [0, 1].filter(i => me.loadout[i]).map(i => `<div class="${i === me.slot ? 'on' : ''}">${me.forged[i] ? forgedW(me.loadout[i]).name : WEAPONS[me.loadout[i]].name}</div>`).join('');
+  $('ammo').innerHTML = `<div class="n">${count}</div><div class="w">${w.name}</div><div id="wslots">${slots}</div>`;
+  $('streak').innerHTML = '';
+}
 // ================= networking: MQTT relay (works through any network, no sign-in) =================
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081'];
 let mq = null, brokerIdx = 0, base = '';
@@ -2234,12 +2916,13 @@ function net(m) {
   if (solo || !mq) return;
   m.f = myId;
   if (m.t === 'hit') pub('u/' + m.to, m);
-  else if (m.t === 'died' || m.t === 'hello' || m.t === 'pick' || m.t === 'car') { if (isHost) hostData(m); else pub('h', m); }
+  else if (m.t === 'died' || m.t === 'hello' || m.t === 'pick' || m.t === 'car' || m.t === 'zh' || m.t === 'zrep' || m.t === 'zbox') { if (isHost) hostData(m); else pub('h', m); }
   else pub('r', m);
 }
 function onMsg(topic, payload) {
   let m; try { m = JSON.parse(payload.toString()); } catch (e) { return; }
   if (!m || !m.t || m.f === myId) return;
+  if (Q.get('test')) { const rx = window.__rx = window.__rx || {}; rx[m.t] = (rx[m.t] || 0) + 1; }
   if (topic === base + 'h') { if (isHost) hostData(m); return; }
   onData(m);
 }
@@ -2248,7 +2931,7 @@ function genCode() { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; fo
 function joinUrl() { return location.origin + location.pathname + '?join=' + myCode + '&b=' + brokerIdx + (Q.get('mb') ? '&mb=' + encodeURIComponent(Q.get('mb')) : ''); }
 async function invite() {
   const url = joinUrl();
-  const text = `🔫 ${myName} challenged you to Puppet Brawl (${settings.teams ? 'Red vs Blue' : 'free for all'}, first to ${settings.target}). Tap to join:`;
+  const text = settings.zm ? `🧟 ${myName} needs backup in Puppet Brawl ZOMBIES (co-op). Tap to join:` : `🔫 ${myName} challenged you to Puppet Brawl (${settings.teams ? 'Red vs Blue' : 'free for all'}, first to ${settings.target}). Tap to join:`;
   if (navigator.share) { try { await navigator.share({ title: 'Puppet Brawl', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   if (IS_TOUCH) { location.href = 'sms:?&body=' + encodeURIComponent(text + ' ' + url); return; }
   try { await navigator.clipboard.writeText(url); status('Link copied! Paste it into a text.'); feed('Invite link copied'); } catch (e) { status('Text this link: ' + url); }
@@ -2266,7 +2949,7 @@ async function host() {
   if (!mq) { status('Could not reach the game servers. Check your internet and try again.'); $('bHost').style.display = ''; return; }
   mq.on('message', onMsg);
   mq.subscribe([base + 'r', base + 'h', base + 'u/' + myId], { qos: 0 }, () => {
-    $('sub').textContent = `Match ready (${settings.teams ? 'Red vs Blue' : 'Free for all'}, first to ${settings.target}). Text the same invite to everyone, up to 8 players.`;
+    $('sub').textContent = settings.zm ? 'Zombies lobby ready. Text the invite to up to 7 friends, then enter.' : `Match ready (${settings.teams ? 'Red vs Blue' : 'Free for all'}, first to ${settings.target}). Text the same invite to everyone, up to 8 players.`;
     $('bInvite').style.display = '';
     $('bSolo').style.display = ''; $('bSolo').textContent = 'Enter arena';
     $('bSolo').onclick = () => { startGame(); big('Friends drop in as they join. Tap 📱 Invite to text more!', 3000); };
@@ -2277,6 +2960,7 @@ function hostData(m) {
   const id = m.f;
   switch (m.t) {
     case 'car': hostCarDamage(m.i, m.d, id); break;
+    case 'zh': case 'zrep': case 'zbox': zHostMsg(m); break;
     case 'hello': {
       let pl = players.get(id);
       if (!pl) {
@@ -2289,7 +2973,7 @@ function hostData(m) {
       }
       pl.seen = performance.now();
       const roster = [{ id: myId, idx: myIdx, n: myName }, ...[...players.values()].filter(p => !p.bot).map(p => ({ id: p.id, idx: p.idx, n: p.name }))];
-      sendU(id, { t: 'welcome', you: pl.idx, roster, settings, sc: scores, pt: points, de: deaths, rl: rocketAvail ? 1 : 0, rs: rocketSpot, cars: CARS.map(c => c.dead ? 1 : 0), jet: jetT });
+      sendU(id, { t: 'welcome', you: pl.idx, roster, settings, sc: scores, pt: points, de: deaths, rl: rocketAvail ? 1 : 0, rs: rocketSpot, cars: CARS.map(c => c.dead ? 1 : 0), jet: jetT, z: settings.zm ? zWelcome() : undefined });
       if (mode !== 'play') startGame();
       break;
     }
@@ -2320,6 +3004,7 @@ function onData(m) {
       if (mode === 'play') return;
       onWelcome(); hostId = m.f; myIdx = m.you; settings = m.settings; scores = m.sc || {}; points = m.pt || {}; deaths = m.de || {}; rocketAvail = !!m.rl; setRocketSpot(m.rs || 0); (m.cars || []).forEach((d, i) => { if (d) wreckCar(i, false); }); if (m.jet > 0) jetT = m.jet;
       for (const r of m.roster) if (r.id !== myId) addPlayer(r.id, r.idx, r.n);
+      if (settings.zm) { ZM.pend = m.z; startGame(); big('🧟 ZOMBIES CO-OP · hold the line together', 2600); break; }
       startGame(); big(`⚔️ ${settings.teams ? (teamOf(myIdx) ? 'You are BLUE' : 'You are RED') : 'FREE FOR ALL'} · first to ${settings.target}`, 2600);
       break;
     case 'join': if (m.id !== myId) { addPlayer(m.id, m.idx, m.n); feed(m.n + ' joined!'); } break;
@@ -2335,7 +3020,7 @@ function onData(m) {
         (pl.snaps = pl.snaps || []).push({ t: ts + pl.off, p: m.p, y: m.y, x: m.x });
         if (pl.snaps.length > 30) pl.snaps.shift();
       } pl.dead = !!m.d; pl.reload = !!m.r; pl.jet = m.j || 0; pl.c = m.c || 0;
-      pl.p.setGun(m.g); pl.p.setCamo(camoLevel(m.k || 0));
+      pl.p.setGun(m.g); pl.p.setCamo(camoLevel(m.k || 0)); if (m.zp !== undefined && (pl.zp !== m.zp || pl.zk !== m.zk || pl.dd !== pl.dead)) { pl.zp = m.zp; pl.zk = m.zk; pl.dd = pl.dead; updateHud(); }
       break;
     }
     case 'fx': {
@@ -2355,6 +3040,7 @@ function onData(m) {
     case 'carboom': onCarBoom(m); break;
     case 'carsmoke': if (CARS[m.i]) CARS[m.i].smoking = true; break;
     case 'carfix': fixCar(m.i); break;
+    default: if (m.t[0] === 'z' && settings.zm) zOn(m);
   }
 }
 
@@ -2367,6 +3053,7 @@ function renderClass() {
   for (const b of document.querySelectorAll('.cw')) b.onclick = () => { classDraft[+b.dataset.slot] = b.dataset.id; renderClass(); };
 }
 function openClass(inGame, after) {
+  if (settings.zm && inGame) return;
   classOpen = true; classAfter = after || null; classDraft = (pendingClass || myClass).slice();
   if (document.pointerLockElement) document.exitPointerLock();
   $('classScr').style.display = 'flex'; $('classNote').textContent = inGame ? 'Changes apply when you respawn.' : 'Pick any two weapons. Snipers are tuned for quick-scoping.';
@@ -2387,6 +3074,7 @@ for (const b of document.querySelectorAll('.seg')) b.onclick = () => {
   const key = b.dataset.teams !== undefined ? 'teams' : 'target';
   for (const o of document.querySelectorAll('.seg')) if ((o.dataset.teams !== undefined) === (key === 'teams')) o.classList.toggle('on', o === b);
   settings[key] = +(b.dataset[key]);
+  if (key === 'teams') { settings.zm = settings.teams === 2 ? 1 : 0; if (settings.zm) settings.teams = 0; $('targetRow').style.display = settings.zm ? 'none' : ''; $('bClass').style.display = settings.zm ? 'none' : ''; $('classLabel').style.display = settings.zm ? 'none' : ''; }
 };
 try { $('name').value = localStorage.getItem('pb_name') || ''; } catch (e) { }
 function startGame() {
@@ -2397,16 +3085,17 @@ function startGame() {
   else $('help').style.display = 'block';
   $('bInvite2').style.display = isHost && !solo ? '' : 'none';
   vSleeve.color.set(TEAMCOL[teamOf(myIdx)][0]); vFur.color.set(FUR[myIdx % FUR.length]);
+  if (settings.zm) zInit();
   respawn(); updateHud();
 }
-$('bHost').onclick = () => openClass(false, host);
+$('bHost').onclick = () => settings.zm ? host() : openClass(false, host);
 $('bInvite').onclick = invite; $('bInvite2').onclick = invite;
 $('bClass').onclick = () => openClass(false); $('bClass2').onclick = () => openClass(true);
 $('bMusic').onclick = () => { audio(); setMusic(!musicOn); $('bMusic').style.opacity = musicOn ? 1 : 0.45; };
 $('bMusic').style.opacity = musicOn ? 1 : 0.45;
 $('bBoard').onclick = () => { const b = $('board'); b.style.display = b.style.display === 'block' ? 'none' : 'block'; };
 $('hud').addEventListener('click', () => { });
-$('bSolo').onclick = () => openClass(false, () => {
+$('bSolo').onclick = () => settings.zm ? (readName(), solo = true, isHost = true, startGame(), big('🧟 ZOMBIES · survive as many rounds as you can', 3000)) : openClass(false, () => {
   readName(); solo = true; isHost = true;
   addPlayer('bot1', 1, 'Bot Buttons', true).target.set(-20, 0.05, 0.5);
   addPlayer('bot2', 3, 'Bot Felty', true).target.set(20, 0.05, -0.5);
@@ -2513,7 +3202,7 @@ function loop(now) {
     if (jetT > 0) { jetT -= dt; $('jet').style.display = 'block'; $('jet').textContent = `🚀 JETPACK ${Math.ceil(jetT)}s · hold JUMP to fly`; if (jetT <= 0) { $('jet').style.display = 'none'; feed('Jetpacks ran out of fuel'); } }
     if (!me.dead && !classOpen) physics(dt, input); else if (!me.dead) physics(dt, { x: 0, y: 0 });
     me.cooldown = Math.max(0, me.cooldown - dt); me.swapT = Math.max(0, me.swapT - dt); me.firedT = Math.max(0, me.firedT - dt); me.landT = Math.max(0, me.landT - dt * 0.8);
-    if (me.reloading > 0) { me.reloading -= dt; if (me.reloading <= 0) { me.reloading = 0; me.ammo[me.slot] = curW().mag; updateHud(); } }
+    if (me.reloading > 0) { me.reloading -= dt; if (me.reloading <= 0) { me.reloading = 0; if (settings.zm) { const take = Math.min(curW().mag - me.ammo[me.slot], me.reserve[me.slot]); me.ammo[me.slot] += take; me.reserve[me.slot] -= take; } else me.ammo[me.slot] = curW().mag; updateHud(); } }
     if (firing) tryFire(false);
     if (!firing && recoilPool > 0) { const rec = Math.min(recoilPool, dt * 0.15); me.pitch -= rec * 0.75; recoilPool -= rec; }
     camKick = Math.max(0, camKick - dt * 7);
@@ -2563,15 +3252,15 @@ function loop(now) {
     updateCross(dt, w, speed);
     drawMinimap(dt);
     if (solo) updateBots(dt);
-    hostJetRoll(dt);
-    checkPickup(dt);
+    if (!settings.zm) { hostJetRoll(dt); checkPickup(dt); } else zUpdate(dt, elapsed);
     updateRockets(dt); updateCars(dt); updateBrass(dt); updateGore(dt); updateSelfPuppet(dt, elapsed, speed);
     updatePlayers(dt, elapsed);
     sendT -= dt;
     if (sendT <= 0 && !solo && mq) {
       // bandwidth: 20 Hz while anything changes, 10 Hz when idle; identity (name/idx) only twice a second
-      const st = { t: 's', ts: Math.round(performance.now()), p: [+me.pos.x.toFixed(2), +me.pos.y.toFixed(2), +me.pos.z.toFixed(2)], y: +me.yaw.toFixed(3), x: +me.pitch.toFixed(3), g: curId(), d: me.dead ? 1 : 0, k: me.streak, r: me.reloading > 0 ? 1 : 0, j: jetThrust ? 1 : 0, c: me.slideT > 0 ? 2 : me.crouch ? 1 : 0 };
+      const st = { t: 's', ts: Math.round(performance.now()), p: [+me.pos.x.toFixed(2), +me.pos.y.toFixed(2), +me.pos.z.toFixed(2)], y: +me.yaw.toFixed(3), x: +me.pitch.toFixed(3), g: curId(), d: me.dead ? 1 : 0, k: settings.zm ? (me.forged[me.slot] ? 10 : 0) : me.streak, r: me.reloading > 0 ? 1 : 0, j: jetThrust ? 1 : 0, c: me.slideT > 0 ? 2 : me.crouch ? 1 : 0 };
       const sig = JSON.stringify([st.p, st.y, st.x, st.g, st.d, st.r, st.j, st.c]);
+      if (settings.zm) { st.zp = me.zpts; st.zk = ZM.kills; }
       sendN = (sendN || 0) + 1; const idle = sig === lastSig;
       if (!idle || sendN % 2 === 0) { if (idle || sendN % 10 === 0) { st.i = myIdx; st.n = myName; } net(st); lastSig = sig; }
       sendT = 1 / 20;
@@ -2579,6 +3268,7 @@ function loop(now) {
   } else {
     view.visible = false; camera.position.set(Math.sin(elapsed * 0.12) * 34, 18, Math.cos(elapsed * 0.12) * 34); camera.lookAt(0, 4, 0);
     updatePlayers(dt, elapsed);
+    if (ZM.on) zUpdate(dt, elapsed);
   }
   for (let i = fxList.length - 1; i >= 0; i--) {
     const f = fxList[i]; f.t -= dt; f.o.material.opacity = Math.max(0, f.t / f.max);
@@ -2590,4 +3280,4 @@ function loop(now) {
   if (composer) composer.render(); else renderer.render(scene, camera);
 }
 requestAnimationFrame(loop);
-window.__pb = { renderer, me, players, get scores() { return scores; }, get settings() { return settings; }, get myId() { return myId; }, get jetT() { return jetT; }, get rocketAvail() { return rocketAvail; }, tryFire, setSlot, setScope, camera, onData, takeHit, applyMyCamo, startJet, grantRocket, get mq() { return mq; }, get joinUrl() { return joinUrl(); }, makeGun, scene, forceJet() { const m = { t: 'jet', s: 30 }; broadcast(m); startJet(m); }, get ROCKET_SPOT() { return ROCKET_SPOT; }, CARS, carDamage, flash, headBurst, applyKill, setGore, solids };
+window.__pb = { renderer, me, players, get scores() { return scores; }, get settings() { return settings; }, get myId() { return myId; }, get jetT() { return jetT; }, get rocketAvail() { return rocketAvail; }, tryFire, setSlot, setScope, camera, onData, takeHit, applyMyCamo, startJet, grantRocket, get mq() { return mq; }, get joinUrl() { return joinUrl(); }, makeGun, scene, forceJet() { const m = { t: 'jet', s: 30 }; broadcast(m); startJet(m); }, get ROCKET_SPOT() { return ROCKET_SPOT; }, CARS, carDamage, flash, headBurst, applyKill, setGore, solids, ZM, zStartRound, zsend, zOn, zUpdate, zUse, zKnife, zGive, syncCamera, zClear, floorAt, zEdges, zField, zNearestNode, get elapsed() { return elapsed; } };

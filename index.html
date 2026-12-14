@@ -106,6 +106,10 @@ canvas{display:block}
 .tb.on{background:rgba(255,197,49,.35);border-color:var(--acc)}
 #tJump{right:calc(5vw + 100px + env(safe-area-inset-right));bottom:9vh;width:62px;height:62px}
 #tReload{right:calc(5vw + 186px + env(safe-area-inset-right));bottom:calc(9vh + 6px);width:52px;height:52px}
+#zprompt{position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:5;display:none;font-weight:bold;font-size:clamp(14px,2.2vw,19px);letter-spacing:1px;color:#fff3c8;text-shadow:0 2px 4px #000,0 0 10px #000;pointer-events:none;white-space:nowrap}
+.zround{font-size:46px;line-height:1;color:#c4161c;font-family:Georgia,serif;font-weight:bold;text-shadow:0 0 8px #300,2px 2px 0 #200;padding:0 10px}
+#tUse{right:calc(5vw + 252px + env(safe-area-inset-right));bottom:calc(9vh + 40px);width:60px;height:60px;font-weight:bold;font-size:15px;display:flex;align-items:center;justify-content:center}
+#tKnife{right:calc(5vw + 110px + env(safe-area-inset-right));bottom:calc(9vh + 76px);width:52px;height:52px}
 #tSwap{right:calc(5vw + 108px + env(safe-area-inset-right));bottom:calc(9vh + 150px);width:52px;height:52px}
 #tFire2{left:calc(5vw + 4px);bottom:calc(9vh + 150px);width:60px;height:60px;background:rgba(255,60,60,.22)}
 @media (max-height:520px){#menuCard{width:min(780px,96vw);display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}#menu h1{grid-column:1/-1;font-size:36px}#menu h1 br{display:none}#sub,#status{grid-column:1/-1}#sub{font-size:13px;margin:0}.panel{padding:7px 9px}.btn{padding:10px 14px;font-size:17px}#name{padding:6px 8px;font-size:16px}.seg{padding:7px 4px;font-size:13px}}
@@ -121,8 +125,8 @@ canvas{display:block}
     <p id="sub">Felt puppets with mullets · tropical beach houses · up to 8 players</p>
     <div class="panel"><div class="lbl">Call sign</div><input id="name" maxlength="12" placeholder="Your name"></div>
     <div class="panel" id="modeRows"><div class="lbl">Mode</div>
-      <div class="row"><button class="seg on" data-teams="0">Free for all</button><button class="seg" data-teams="1">Red vs Blue</button></div>
-      <div class="row" style="margin-top:6px"><button class="seg on" data-target="10">First to 10</button><button class="seg" data-target="30">First to 30</button></div>
+      <div class="row"><button class="seg on" data-teams="0">Free for all</button><button class="seg" data-teams="1">Red vs Blue</button><button class="seg" data-teams="2">🧟 Zombies</button></div>
+      <div class="row" id="targetRow" style="margin-top:6px"><button class="seg on" data-target="10">First to 10</button><button class="seg" data-target="30">First to 30</button></div>
     </div>
     <button class="btn" id="bClass"><span><span class="lbl" style="display:block;margin:0">Loadout</span><span id="classLabel"></span></span><span>EDIT ›</span></button>
     <button class="btn green" id="bHost">Start match</button>
@@ -149,13 +153,14 @@ canvas{display:block}
   <div id="ammo"></div>
 </div>
 <div id="topbtns"><button id="bInvite2">📱 Invite</button><button id="bClass2">Loadout</button><button id="bMusic">♪</button><button id="bGore" title="Cartoon gore on/off">Gore</button><button id="bGfx" title="Graphics preset">GFX</button><button id="bBoard">☰</button></div>
-<div id="pts"></div><div id="nowPlaying"></div>
+<div id="pts"></div><div id="zprompt"></div><div id="nowPlaying"></div>
 <div id="help">WASD move · Shift sprint · Click shoot · Right-click aim · Space jump/jetpack · Q swap · R reload · C crouch (slide while sprinting) · L loadout · Tab scores</div>
 <div id="touch">
   <div id="stick"><div id="knob"></div></div>
   <div class="tb" id="tFire"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></div>
   <div class="tb" id="tScope"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5"/><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/></svg></div>
   <div class="tb" id="tJump"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/><path d="M5 20l7-7 7 7" opacity=".5"/></svg></div>
+  <div class="tb" id="tUse" style="display:none">USE</div><div class="tb" id="tKnife" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 20l9-9M13 11l6-7 1 1-6 7z"/></svg></div>
   <div class="tb" id="tReload"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></div>
   <div class="tb" id="tCrouch"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.2"/><path d="M12 8l-2 5 5 1 1 6M10 13l-4 2-1 5"/></svg></div>
   <div class="tb" id="tSwap"><svg viewBox="0 0 24 24"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg></div>
