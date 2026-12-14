@@ -1631,7 +1631,7 @@ function startReload() {
   me.reloading = w.reload; setScope(false); reloadSound(curId()); updateHud();
 }
 function targetsList() { const t = []; if (settings.zm) for (const z of ZM.zs.values()) if (!z.dead && z.st) t.push(...z.p.hitboxes); for (const pl of players.values()) if (!pl.dead && isEnemy(pl)) t.push(...pl.p.hitboxes); return t; }
-function ownerOf(mesh) { if (mesh.userData.zid !== undefined) return 'z:' + mesh.userData.zid; for (const [id, pl] of players) if (pl.p.hitboxes.includes(mesh)) return id; return null; }
+function ownerOf(mesh) { if (mesh.userData.zid !== undefined) return 'z:' + mesh.userData.zid + ':' + (mesh.userData.limb || ''); for (const [id, pl] of players) if (pl.p.hitboxes.includes(mesh)) return id; return null; }
 function syncCamera() { camera.position.set(me.pos.x, me.pos.y + me.h - 0.15, me.pos.z); camera.rotation.set(me.pitch, me.yaw, 0); camera.updateMatrixWorld(true); for (const pl of players.values()) pl.p.root.updateMatrixWorld(true); }
 function tryFire(press) {
   if (mode !== 'play' || me.dead || classOpen) return;
@@ -1688,7 +1688,7 @@ function tryFire(press) {
 }
 function dealDamage(victim, dmg, head, gun) {
   hitMarker(head);
-  if (typeof victim === 'string' && victim.startsWith('z:')) { zHitLocal(+victim.slice(2), dmg, head, gun); return; }
+  if (typeof victim === 'string' && victim.startsWith('z:')) { const zp = victim.split(':'); zHitLocal(+zp[1], dmg, head, gun, zp[2] || undefined); return; }
   const pl = players.get(victim); if (!pl) return; pl.hitFx = true;
   if (pl.bot) damageBot(victim, dmg, head, gun);
   else net({ t: 'hit', to: victim, d: dmg, h: head ? 1 : 0, g: gun });
@@ -2169,7 +2169,7 @@ function warmShaders() {
 }
 
 // ================= cartoon gore: headshot kills burst the felt head like a watermelon (stuffing, felt chunks, splat) =================
-let goreOn = localStorage.getItem('pb_gore') !== '0';
+let goreOn = true; // always on (the user asked for the toggle to go)
 function setGore(on) { goreOn = on; localStorage.setItem('pb_gore', on ? '1' : '0'); }
 const chunkGeos = [0, 1, 2].map(k => { const g = new THREE.IcosahedronGeometry(1, 1); const pa = g.attributes.position; for (let i = 0; i < pa.count; i++) { const f = 0.7 + 0.5 * Math.abs(Math.sin(i * 12.9898 + k * 78.233)); pa.setXYZ(i, pa.getX(i) * f, pa.getY(i) * f * 0.6, pa.getZ(i) * f); } g.computeVertexNormals(); return g; });
 const stuffMat = new THREE.MeshStandardMaterial({ color: 0xfbf6ec, roughness: 1, map: TP.cloth.map });
@@ -2268,6 +2268,217 @@ function updateSelfPuppet(dt, t, speed) {
   const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw), sp = Math.max(0.01, speed);
   selfP.animate(dt, speed, t, { fwd: (me.vel.x * fx + me.vel.z * fz) / sp, side: (me.vel.x * -fz + me.vel.z * fx) / sp, air: me.onGround ? 0 : me.vel.y, dead: me.dead, fired: me.firedT > 0.1, reload: me.reloading > 0, crouch: me.crouch && me.slideT <= 0, slide: me.slideT > 0, sprint: sprinting });
   selfP.root.visible = false; // only the mirrors switch it on, for their own render
+}
+// ================= "Unstitched": feral beach puppets, built from scratch for Zombies =================
+// One shared felt material with vertex colors (one draw call per bone), a real skeleton
+// (hips > spine > neck > head/jaw, shoulder > elbow, hip > knee > foot), limbs that come off,
+// and a procedural animation set: shamble with a limp, jog, sprint, three attacks + a bite,
+// window tearing, vaulting, rising from the dirt, flinches, crawling and ragdoll-style deaths.
+const ZFELT = std(TP.felt, { vertexColors: true, roughness: 1, envMapIntensity: 0.5 });
+const ZGLOW = [new THREE.MeshBasicMaterial({ color: 0xff4a1a }), new THREE.MeshBasicMaterial({ color: 0xc8ff3a })];
+const ZHITM = new THREE.MeshBasicMaterial({ visible: false });
+const ZVAR = [
+  { skin: 0x7d9868, top: 0xd8503c, bot: 0x3d5a8a, hair: 0x3a2a1a, shoe: 0x4a3426, sleeve: 1, glow: 0 }, // beach shirt + jeans
+  { skin: 0x8c9e8a, top: 0xe23b2b, bot: 0xf1c232, hair: 0xd9c27a, shoe: 0x2b2b2b, sleeve: 0, glow: 1 }, // lifeguard tank + shorts
+  { skin: 0x6f8f78, top: 0xb9a98a, bot: 0x56703f, hair: 0x5a5a5a, shoe: 0x3a2a1f, sleeve: 2, glow: 0 }, // fisherman overalls
+  { skin: 0x9aa684, top: 0x2fa6b8, bot: 0xd6c6a6, hair: 0x1f1a17, shoe: 0xe8e2d6, sleeve: 1, glow: 1 }, // tourist
+];
+const zhash = i => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+function zgeo(parts) { // [geometry, color, x, y, z, rx, ry, rz, sx, sy, sz] -> one merged, vertex-coloured geometry
+  const list = parts.map(([g, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1]) => {
+    g = g.index ? g.toNonIndexed() : g.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
+    const col = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const j = 0.86 + 0.22 * zhash(i + x * 31 + y * 17); a[i * 3] = col.r * j; a[i * 3 + 1] = col.g * j; a[i * 3 + 2] = col.b * j; }
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
+  });
+  return mergeGeometries(list, false);
+}
+const zSph = (r, w = 10, h = 8) => new THREE.SphereGeometry(r, w, h), zCyl = (a, b, h, n = 9) => new THREE.CylinderGeometry(a, b, h, n), zRB = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 2, r), zIco = r => new THREE.IcosahedronGeometry(r, 0), zCone = (r, h) => new THREE.ConeGeometry(r, h, 5);
+const ZGEO = [];
+function zGeos(v) {
+  if (ZGEO[v]) return ZGEO[v];
+  const V = ZVAR[v], dark = new THREE.Color(V.skin).multiplyScalar(0.55).getHex(), stitch = 0x221a14, stuff = 0xf4efe2, red = 0x8e1c22, tooth = 0xe8dcae;
+  const G = {};
+  G.pelvis = zgeo([[zRB(0.36, 0.24, 0.25, 0.07), V.bot, 0, 0, 0], [zRB(0.38, 0.05, 0.27, 0.02), 0x2a2018, 0, 0.1, 0], [zRB(0.06, 0.04, 0.02, 0.01), 0xb8a060, 0, 0.1, -0.135]]);
+  // torso: shirt or tank, a rip at the belly with stuffing spilling out, a felt patch with big stitches, ragged hem
+  const T = [[zCyl(0.205, 0.17, 0.5, 10), V.top, 0, 0.25, 0, 0, 0, 0, 1, 1, 0.74], [zSph(0.2, 10, 6), V.top, 0, 0.47, 0, 0, 0, 0, 1.12, 0.45, 0.8],
+    [zSph(0.07, 8, 6), V.skin, 0, 0.52, -0.05, 0, 0, 0, 1.3, 0.6, 1], // collar / throat skin
+    [zRB(0.13, 0.11, 0.02, 0.01), V.skin, 0.05, 0.16, -0.135], [zIco(0.05), stuff, 0.06, 0.16, -0.145], [zIco(0.035), stuff, 0.02, 0.12, -0.15], [zIco(0.03), stuff, 0.09, 0.2, -0.14],
+    [zRB(0.12, 0.1, 0.02, 0.01), new THREE.Color(V.top).offsetHSL(0.45, 0, -0.1).getHex(), -0.08, 0.34, -0.148, 0, 0, 0.2]];
+  for (let k = 0; k < 4; k++) T.push([new THREE.BoxGeometry(0.035, 0.008, 0.012), stitch, -0.13 + k * 0.03, 0.34 + (k % 2) * 0.012, -0.16, 0, 0, 0.6]);
+  for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; T.push([new THREE.BoxGeometry(0.07, 0.09 + zhash(k + v) * 0.08, 0.02), V.top, Math.sin(a) * 0.17, -0.02, Math.cos(a) * 0.13, 0.25 * Math.cos(a), a, 0]); }
+  if (v === 2) T.push([new THREE.BoxGeometry(0.03, 0.42, 0.02), V.bot, -0.1, 0.3, -0.15], [new THREE.BoxGeometry(0.03, 0.42, 0.02), V.bot, 0.1, 0.3, -0.15], [zRB(0.26, 0.2, 0.02, 0.01), V.bot, 0, 0.12, -0.15]);
+  G.torso = zgeo(T);
+  G.neck = zgeo([[zCyl(0.055, 0.065, 0.14, 8), V.skin, 0, 0.05, 0], [new THREE.BoxGeometry(0.012, 0.1, 0.012), stitch, 0.04, 0.05, -0.04, 0, 0, 0.3]]);
+  // head: lumpy cranium, heavy brow, sunken sockets, one sewn-on button eye, a crooked nose, torn ear, stitched scalp seam, stringy yarn hair, upper teeth
+  const H = [[zSph(0.155, 12, 10), V.skin, 0, 0.1, 0, 0, 0, 0, 1, 1.08, 1.1], [zSph(0.07, 8, 6), V.skin, 0.06, 0.2, 0.03, 0, 0, 0, 1, 0.7, 1],
+    [zRB(0.25, 0.05, 0.07, 0.02), dark, 0, 0.15, -0.135, 0.15, 0, 0.06], [zSph(0.05, 8, 6), 0x1c1410, -0.06, 0.1, -0.14, 0, 0, 0, 1, 0.9, 0.5], [zSph(0.05, 8, 6), 0x1c1410, 0.06, 0.1, -0.14, 0, 0, 0, 1, 0.9, 0.5],
+    [zCyl(0.045, 0.045, 0.02, 10), 0x2a2a30, -0.06, 0.1, -0.165, Math.PI / 2, 0, 0], [zCyl(0.05, 0.05, 0.012, 10), 0x6a6a70, -0.06, 0.1, -0.16, Math.PI / 2, 0, 0],
+    [new THREE.BoxGeometry(0.05, 0.006, 0.01), stitch, -0.06, 0.1, -0.178, 0, 0, 0.785], [new THREE.BoxGeometry(0.05, 0.006, 0.01), stitch, -0.06, 0.1, -0.178, 0, 0, -0.785],
+    [zSph(0.035, 8, 6), dark, 0.015, 0.05, -0.17, 0, 0, 0.4, 1, 1.3, 1], [zSph(0.045, 8, 6), V.skin, -0.16, 0.08, 0, 0, 0, 0, 0.4, 1, 0.8], [zSph(0.04, 8, 6), V.skin, 0.155, 0.11, 0.01, 0, 0, 0.5, 0.4, 0.7, 0.7],
+    [zRB(0.2, 0.025, 0.03, 0.01), V.skin, 0, -0.005, -0.12]];
+  for (let k = 0; k < 6; k++) H.push([zCone(0.014, 0.04), tooth, -0.065 + k * 0.026, -0.03, -0.13, Math.PI, 0, (zhash(k + v * 9) - 0.5) * 0.5]);
+  for (let k = 0; k < 6; k++) H.push([new THREE.BoxGeometry(0.008, 0.008, 0.04), stitch, 0.01 + (k % 2) * 0.01, 0.26 - k * 0.002, -0.08 + k * 0.035, 0, 0.5, 0]);
+  for (let k = 0; k < 16; k++) { const a = -1.5 + k / 15 * 3.0, L = 0.12 + zhash(k * 3 + v) * 0.16, r = 0.13 + zhash(k + 7) * 0.03; H.push([zCyl(0.009, 0.006, L, 4), V.hair, Math.sin(a) * r, 0.25 - L / 2, Math.cos(a) * r, Math.cos(a) * 0.3, 0, -Math.sin(a) * 0.3]); }
+  for (let k = 0; k < 5; k++) H.push([zSph(0.04, 6, 5), V.hair, -0.06 + k * 0.03, 0.25, 0.04 + (k % 2) * 0.03, 0, 0, 0, 1, 0.5, 1]);
+  G.head = zgeo(H);
+  G.eye = new THREE.SphereGeometry(0.03, 8, 6).translate(0.06, 0.1, -0.15);
+  G.jaw = zgeo([[zRB(0.19, 0.06, 0.16, 0.03), V.skin, 0, -0.02, -0.06], [zRB(0.13, 0.02, 0.1, 0.01), 0x7a1f2a, 0, 0.012, -0.07], ...[0, 1, 2, 3, 4].map(k => [zCone(0.012, 0.035), tooth, -0.05 + k * 0.025, 0.02, -0.13, 0, 0, (zhash(k * 5 + v) - 0.5) * 0.6])]);
+  // arms: long, skinny, ragged sleeve on top, knobbly elbow, clawed felt hand
+  const sl = V.sleeve;
+  G.upper = zgeo([[zSph(0.075, 8, 6), sl ? V.top : V.skin, 0, 0, 0], [zCyl(0.064, 0.052, 0.3, 8), V.skin, 0, -0.15, 0], ...(sl ? [[zCyl(0.07, 0.068, sl === 2 ? 0.26 : 0.12, 8), V.top, 0, sl === 2 ? -0.12 : -0.05, 0]] : []), [zSph(0.05, 8, 6), V.skin, 0, -0.31, 0]]);
+  const F = [[zCyl(0.052, 0.04, 0.27, 8), V.skin, 0, -0.14, 0], [zRB(0.08, 0.09, 0.04, 0.015), V.skin, 0, -0.32, -0.01], [new THREE.BoxGeometry(0.012, 0.05, 0.012), stitch, 0.04, -0.12, -0.02]];
+  for (let k = 0; k < 4; k++) { const x = -0.03 + k * 0.02; F.push([zCyl(0.009, 0.007, 0.07, 4), V.skin, x, -0.39, -0.015, 0.2, 0, 0], [zCone(0.008, 0.035), 0x2b231d, x, -0.44, -0.03, Math.PI + 0.3, 0, 0]); }
+  F.push([zCyl(0.009, 0.007, 0.05, 4), V.skin, 0.045, -0.33, -0.04, 0.6, 0, 0.6]);
+  G.fore = zgeo(F);
+  G.thigh = zgeo([[zSph(0.085, 8, 6), V.bot, 0, 0, 0], [zCyl(0.08, 0.065, 0.4, 8), V.bot, 0, -0.2, 0], [zSph(0.062, 8, 6), V.bot, 0, -0.42, 0]]);
+  const shortPants = v === 1;
+  G.shin = zgeo([[zCyl(0.068, 0.05, 0.42, 8), shortPants ? V.skin : V.bot, 0, -0.21, 0], ...(shortPants ? [] : [[zRB(0.1, 0.06, 0.03, 0.01), V.skin, 0.0, -0.1, -0.055, 0, 0, 0.3], [zIco(0.025), stuff, 0.01, -0.1, -0.07]]), [zCyl(0.045, 0.05, 0.06, 8), V.skin, 0, -0.41, 0]]);
+  G.foot = zgeo([[zRB(0.11, 0.08, 0.25, 0.035), V.shoe, 0, -0.01, -0.06], [zRB(0.115, 0.02, 0.26, 0.01), 0xd8d0c0, 0, -0.05, -0.06]]);
+  G.stump = zgeo([[zIco(0.07), stuff, 0, 0, 0], [zIco(0.045), stuff, 0.03, -0.03, 0.02], [new THREE.TorusGeometry(0.06, 0.018, 5, 10), red, 0, 0.01, 0, Math.PI / 2, 0, 0]]);
+  G.hHead = new THREE.SphereGeometry(0.19, 8, 6); G.hBody = new THREE.BoxGeometry(0.5, 0.66, 0.36); G.hArm = new THREE.BoxGeometry(0.15, 0.62, 0.15); G.hLeg = new THREE.BoxGeometry(0.2, 0.9, 0.22);
+  G.fur = new THREE.MeshStandardMaterial({ color: V.skin, roughness: 1, map: TP.felt.map }); G.hairM = new THREE.MeshStandardMaterial({ color: V.hair, roughness: 1 }); G.noseM = new THREE.MeshStandardMaterial({ color: dark, roughness: 1 });
+  return ZGEO[v] = G;
+}
+const ZLIMBS = ['armL', 'armR', 'legL', 'legR'];
+function makeZombie(v) {
+  const G = zGeos(v), V = ZVAR[v];
+  const grp = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
+  const mesh = (geo, parent, mat = ZFELT) => { const m = new THREE.Mesh(geo, mat); parent.add(m); return m; };
+  const hit = (geo, parent, y, zone, limb) => { const m = new THREE.Mesh(geo, ZHITM); m.position.y = y; m.userData.zone = zone; m.userData.limb = limb; parent.add(m); return m; };
+  const root = new THREE.Group(), hips = grp(root, 0, 0.95, 0); mesh(G.pelvis, hips);
+  const spine = grp(hips, 0, 0.08, 0); mesh(G.torso, spine);
+  const neck = grp(spine, 0, 0.5, 0.02); mesh(G.neck, neck);
+  const head = grp(neck, 0, 0.1, 0); mesh(G.head, head); mesh(G.eye, head, ZGLOW[V.glow]);
+  const jaw = grp(head, 0, 0.0, -0.02); mesh(G.jaw, jaw);
+  const sh = [], el = [], hp = [], kn = [], ft = [], stumps = {};
+  for (let i = 0; i < 2; i++) {
+    const s = i ? 1 : -1;
+    sh[i] = grp(spine, s * 0.25, 0.43, 0); mesh(G.upper, sh[i]); el[i] = grp(sh[i], 0, -0.31, 0); mesh(G.fore, el[i]);
+    hp[i] = grp(hips, s * 0.11, -0.04, 0); mesh(G.thigh, hp[i]); kn[i] = grp(hp[i], 0, -0.42, 0); mesh(G.shin, kn[i]); ft[i] = grp(kn[i], 0, -0.43, 0); mesh(G.foot, ft[i]);
+    const sa = mesh(G.stump, spine); sa.position.set(s * 0.25, 0.43, 0); sa.visible = false; stumps[i ? 'armR' : 'armL'] = sa;
+    const sl = mesh(G.stump, hips); sl.position.set(s * 0.11, -0.06, 0); sl.visible = false; stumps[i ? 'legR' : 'legL'] = sl;
+  }
+  const sn = mesh(G.stump, spine); sn.position.set(0, 0.55, 0.02); sn.visible = false; stumps.head = sn;
+  const allHit = [hit(G.hHead, head, 0.06, 'head'), hit(G.hBody, spine, 0.26, 'body'), hit(G.hArm, sh[0], -0.3, 'legs', 'armL'), hit(G.hArm, sh[1], -0.3, 'legs', 'armR'), hit(G.hLeg, hp[0], -0.44, 'legs', 'legL'), hit(G.hLeg, hp[1], -0.44, 'legs', 'legR')];
+  const limbG = { armL: sh[0], armR: sh[1], legL: hp[0], legR: hp[1] };
+  root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+  const S = { ph: Math.random() * 6, C: {}, death: 0, fl: 0, flz: null, rk: 0, ck: 0, dieA: undefined, dieF: 1, limp: v % 2 ? 1 : 0, quirk: zhash(v * 13 + Math.random() * 100) };
+  const lost = new Set();
+  const Z = {
+    root, head, hips, spine, sh, el, S, tag: { visible: false }, hitboxes: allHit.slice(), allHit, lost, furMat: G.fur, hairMat: G.hairM, noseMat: G.noseM,
+    reset() {
+      lost.clear(); for (const k in limbG) limbG[k].visible = true; for (const k in stumps) stumps[k].visible = false; head.visible = true;
+      Z.hitboxes = allHit.slice(); S.death = 0; S.dieA = undefined; S.fl = 0; S.ck = 0; S.C = {}; hips.rotation.set(0, 0, 0); hips.position.set(0, 0.95, 0); root.visible = true;
+    },
+    burstHead() { const p = new THREE.Vector3(); head.getWorldPosition(p); head.visible = false; stumps.head.visible = true; Z.hitboxes = Z.hitboxes.filter(h => h.userData.zone !== 'head'); return p; },
+    setDeathDir(dx, dz, force = 1) { S.dieA = Math.atan2(dx, -dz) + root.rotation.y; S.dieF = force; },
+    // tear a limb off: hide it on the body, show a stuffing stump, and throw a copy of the limb with real gravity
+    detach(limb, dir, force = 1) {
+      if (lost.has(limb) || !limbG[limb]) return null; lost.add(limb);
+      const g = limbG[limb]; g.updateMatrixWorld(true);
+      const piece = g.clone(true); piece.traverse(o => { if (o.isMesh && o.material === ZHITM) o.visible = false; });
+      g.matrixWorld.decompose(piece.position, piece.quaternion, piece.scale); scene.add(piece);
+      g.visible = false; stumps[limb].visible = true; Z.hitboxes = Z.hitboxes.filter(h => h.userData.limb !== limb);
+      const w = piece.position.clone(), fl = floorAt(w.x, w.z, w.y);
+      const vel = new THREE.Vector3((dir ? dir.x : 0) * 4 * force + (Math.random() - 0.5) * 2, 2.5 + Math.random() * 2.5 * force, (dir ? dir.z : 0) * 4 * force + (Math.random() - 0.5) * 2);
+      debris.push({ m: piece, v: vel, w: new THREE.Vector3((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 12), t: 9, r: 0.06, floor: fl, keepMat: true });
+      if (goreOn) { part(w, 0.12, 0.9, 0.35, 0xf4efe2, false, new THREE.Vector3(), 0.9); for (let k = 0; k < 6; k++) part(w.clone(), 0.04, 0.08, 0.6, k % 2 ? 0x8e1c22 : 0xf4efe2, false, new THREE.Vector3((Math.random() - 0.5) * 3, 1 + Math.random() * 2.5, (Math.random() - 0.5) * 3), 1, 12); }
+      return piece;
+    },
+    // o: { spd, run (0 walk / 1 jog / 2 sprint), st (0 rise, 1 to window, 2 tearing, 3 climbing, 4 hunting), atk (0..1 progress or -1), av (attack 0 overhead, 1 left, 2 right, 3 bite),
+    //      dead, deadT, hit (zone/limb), crawl, rise (0..1), climb (0..1), t }
+    animate(dt, o) {
+      const t = o.t, C = S.C, P = {}, spd = o.spd || 0, armless = lost.has('armL') && lost.has('armR');
+      if (o.hit) { S.fl = 1; S.flz = o.hit; }
+      S.fl = Math.max(0, S.fl - dt * 4.5);
+      S.ck += ((o.crawl ? 1 : 0) - S.ck) * Math.min(1, dt * 5);
+      S.rk += ((o.run === 2 && spd > 3 ? 1 : o.run === 1 && spd > 2 ? 0.45 : 0) - S.rk) * Math.min(1, dt * 4);
+      S.ph += dt * (o.crawl ? spd * 4.2 : spd * (2.9 - S.rk * 0.75)) + (spd < 0.2 ? 0 : 0);
+      const ph = S.ph, k = Math.min(1, spd / 1.6), rk = S.rk, q = S.quirk, limp = S.limp;
+      // ---- death: topple the way the hit pushed, overshoot, settle; limbs go limp ----
+      S.death = o.dead ? Math.min(1, S.death + dt * 2.1) : 0;
+      if (S.death > 0) {
+        const e = S.death, d = Math.min(1.08, 1 - Math.pow(1 - e, 3) + Math.sin(e * Math.PI * 2.5) * 0.12 * (1 - e)), a = S.dieA ?? Math.PI, F = S.dieF || 1, ca = Math.cos(a), sa = Math.sin(a);
+        const base = S.ck > 0.5 ? 0.18 : 0.95;
+        hips.rotation.order = 'YXZ'; hips.rotation.x = -d * 1.45 * ca - S.ck * 1.35 * (1 - d); hips.rotation.z = d * 1.45 * sa; hips.position.y = base - d * (base - 0.2);
+        hips.position.x = sa * d * 0.5 * F; hips.position.z = -ca * d * 0.5 * F;
+        spine.rotation.set(-ca * d * 0.3 + Math.sin(e * 9) * 0.06 * (1 - e), 0, sa * d * 0.3); neck.rotation.set(-ca * d * 0.5, 0, sa * d * 0.4); head.rotation.set(Math.sin(e * 11) * 0.2 * (1 - e), 0, 0.4 * d); jaw.rotation.x = 0.7 * d;
+        for (let i = 0; i < 2; i++) { sh[i].rotation.set(-ca * d * 1.3 + Math.sin(e * 7 + i) * 0.3 * (1 - e), 0, (i ? 1 : -1) * d * 0.9); el[i].rotation.x = d * 0.6; hp[i].rotation.set(ca * d * (i ? 0.7 : 0.35), 0, (i ? 1 : -1) * d * 0.25); kn[i].rotation.x = -d * (0.3 + i * 0.4); ft[i].rotation.x = d * 0.4; }
+        root.visible = e < 1 || (o.deadT || 0) < 2.8; return;
+      }
+      // ---- locomotion: lopsided shamble (one dragging foot), loping jog, all-out sprint ----
+      const ext = (i, a) => (i ? 1 : -1) * a; // outward roll for an arm/leg on side i
+      for (let i = 0; i < 2; i++) {
+        const phi = ph + (i ? Math.PI : 0), drag = i === limp, s = Math.sin(phi);
+        const wTh = s * 0.42 * k * (drag ? 0.5 : 1) - 0.04, wKn = -(Math.max(0, Math.sin(phi + 1.2)) * 0.8 * k * (drag ? 0.35 : 1)) - 0.12;
+        const rTh = s * 0.95, rKn = -(Math.max(0, Math.sin(phi + 1.3)) * 1.7) - 0.25;
+        P['th' + i] = wTh + (rTh - wTh) * rk; P['kn' + i] = wKn + (rKn - wKn) * rk; P['thz' + i] = ext(i, 0.06);
+        P['ft' + i] = -(P['th' + i] + P['kn' + i]) * 0.8 + (drag && rk < 0.5 ? -0.4 * (1 - rk * 2) : 0);
+        // arms: reaching claws while shambling (one dangles on some), pumping and flailing when sprinting
+        const dangle = (q > 0.55 && i === 0) && rk < 0.5;
+        const wSh = dangle ? 0.35 + s * 0.3 : 1.8 + Math.sin(t * 1.9 + i * 2 + q * 6) * 0.14 + s * 0.08, wEl = dangle ? 0.15 : 0.3 + Math.sin(t * 2.3 + i) * 0.15;
+        const rSh = -s * 1.1 + 0.35, rEl = 0.9 + Math.sin(t * 9 + i * 3) * 0.35;
+        P['sh' + i] = wSh + (rSh - wSh) * rk; P['el' + i] = wEl + (rEl - wEl) * rk; P['shz' + i] = ext(i, dangle ? 0.05 : 0.12 + rk * (0.35 + Math.abs(Math.sin(t * 6 + i)) * 0.35)) - ext(i, 0.12 * (1 - rk) * (dangle ? 0 : 1)); P['shy' + i] = 0;
+      }
+      P.hy = 0.93 - Math.abs(Math.cos(ph)) * (0.05 * k + 0.05 * rk) + (limp >= 0 ? Math.sin(ph) * 0.025 * k * (1 - rk) : 0); P.hz = Math.sin(ph) * 0.09 * k * (1 - rk * 0.5); P.hyaw = Math.sin(ph) * 0.12 * k; P.hx = 0; P.hpz = 0;
+      P.sx = -(0.3 + q * 0.12) - rk * 0.4 + Math.sin(ph * 2) * 0.04 * k; P.sz = Math.sin(ph) * 0.12 * k * (1 - rk) + (limp ? 0.09 : -0.09) * (1 - rk); P.sy = -Math.sin(ph) * (0.15 + rk * 0.15) * k;
+      P.nx = 0.3 + rk * 0.35; P.nz = 0; P.hdx = 0.08 + Math.sin(ph * 2) * 0.07 * k + Math.sin(t * 13) * 0.03 * rk; P.hdz = (limp ? 0.22 : -0.22) * (1 - rk) + Math.sin(t * 1.3 + q * 9) * 0.12; P.hdy = Math.sin(t * 0.7 + q * 4) * 0.25 * (1 - rk);
+      P.jaw = 0.18 + Math.max(0, Math.sin(t * 3.1 + q * 5)) * 0.3 + rk * 0.3;
+      // ---- special states ----
+      if (o.st === 0) { // clawing up out of the dirt
+        const r = o.rise || 0; for (let i = 0; i < 2; i++) { P['sh' + i] = 2.6 + Math.sin(t * 7 + i * 2.5) * 0.4; P['el' + i] = 0.5 + Math.sin(t * 7 + i * 2.5 + 1) * 0.4; P['th' + i] = 0.5 * (1 - r); P['kn' + i] = -1.2 * (1 - r); P['ft' + i] = 0; }
+        P.sx = -0.5 * (1 - r) - 0.1; P.nx = 0.6; P.jaw = 0.7; P.hy = 0.93 - (1 - r) * 0.25;
+      } else if (o.st === 2) { // tearing boards: reach in, grab, rip back
+        const c = (t * 0.8 + q) % 1, reach = c < 0.45 ? Math.sin(c / 0.45 * Math.PI / 2) : c < 0.7 ? 1 - (c - 0.45) / 0.25 : 0;
+        for (let i = 0; i < 2; i++) { P['sh' + i] = 1.0 + reach * 1.25 + Math.sin(t * 9 + i) * 0.05; P['el' + i] = 1.3 - reach * 1.1; P['shz' + i] = ext(i, -0.1); }
+        P.sx = -0.15 - reach * 0.45; P.jaw = 0.3 + (1 - reach) * 0.5; P.hpz = -reach * 0.12; P.nx = 0.5;
+      } else if (o.st === 3) { // vaulting through the window: knee up on the sill, hands planted, then over
+        const c = o.climb || 0, up = Math.sin(Math.min(1, c * 1.3) * Math.PI);
+        P.th0 = 1.7 * up; P.kn0 = -2.1 * up; P.th1 = -0.3 * up; P.kn1 = -0.6 * up; for (let i = 0; i < 2; i++) { P['sh' + i] = 1.0 + 0.4 * up; P['el' + i] = 0.6; }
+        P.sx = -0.9 * up - 0.2; P.nx = 0.8;
+      }
+      // ---- crawler: dragged along on its belly by its arms (after losing a leg) ----
+      if (S.ck > 0.01) {
+        const c = S.ck, cp = ph;
+        const blend = (key, val) => { P[key] = P[key] + (val - P[key]) * c; };
+        blend('hy', 0.22); blend('hx', -1.38); blend('sx', -0.05); blend('sz', Math.sin(cp) * 0.12); blend('sy', Math.sin(cp) * 0.2); blend('hz', 0); blend('nx', 1.15); blend('hdz', Math.sin(t * 1.1) * 0.15);
+        for (let i = 0; i < 2; i++) { const s = Math.sin(cp + (i ? Math.PI : 0)); blend('sh' + i, 2.5 + s * 0.55); blend('el' + i, 0.15 + Math.max(0, -s) * 0.7); blend('shz' + i, ext(i, 0.35)); blend('th' + i, 0.12 + Math.sin(t * 2 + i) * 0.08); blend('kn' + i, -0.3 - Math.sin(t * 3 + i) * 0.15); blend('ft' + i, -0.3); }
+      }
+      // ---- attacks ----
+      if (o.atk >= 0) {
+        const a = o.atk, av = armless ? 3 : o.av | 0, e = x => x * x * (3 - 2 * x);
+        const wind = e(Math.min(1, a / 0.38)), hitP = a < 0.38 ? 0 : e(Math.min(1, (a - 0.38) / 0.2)), rec = a < 0.62 ? 0 : e((a - 0.62) / 0.38);
+        const W = wind * (1 - hitP) * (1 - rec), H = hitP * (1 - rec); // windup weight, strike weight
+        const crawlK = S.ck;
+        if (av === 0) { // two-handed overhead hammer
+          for (let i = 0; i < 2; i++) { P['sh' + i] += (2.8 - P['sh' + i]) * W + (0.75 - P['sh' + i]) * H; P['el' + i] += (0.7 - P['el' + i]) * W + (0.05 - P['el' + i]) * H; }
+          P.sx += 0.35 * W - 0.6 * H * (1 - crawlK); P.nx += 0.3 * W; P.hpz -= 0.28 * H * (1 - crawlK); P.jaw = Math.max(P.jaw, 0.8 * (W + H));
+        } else if (av === 1 || av === 2) { // big backhand claw swipe across the body
+          const i = av === 1 ? 0 : 1, sg = i ? 1 : -1;
+          P['sh' + i] += (1.85 - P['sh' + i]) * (W + H); P['shz' + i] += (sg * 1.35 - P['shz' + i]) * W + (-sg * 0.55 - P['shz' + i]) * H; P['el' + i] += (1.0 - P['el' + i]) * W + (0.15 - P['el' + i]) * H;
+          P.sy += -sg * 0.55 * W + sg * 0.65 * H; P.sx -= 0.3 * H; P.hpz -= 0.15 * H * (1 - crawlK); P.jaw = Math.max(P.jaw, 0.7 * (W + H));
+        } else { // lunge and bite
+          P.sx += 0.2 * W - 0.7 * H; P.nx += -0.2 * W + 0.6 * H; P.hdx += 0.3 * W - 0.35 * H; P.jaw = 0.2 + W * 0.9 + H * 0.2; P.hpz -= 0.3 * H * (1 - crawlK);
+          for (let i = 0; i < 2; i++) { P['sh' + i] += (1.9 - P['sh' + i]) * H; P['el' + i] += (0.2 - P['el' + i]) * H; }
+        }
+      }
+      // ---- flinch: where the bullet landed jolts ----
+      if (S.fl > 0) {
+        const f = S.fl * S.fl, z = S.flz;
+        if (z === 'head') { P.hdx -= 0.7 * f; P.nx -= 0.3 * f; } else if (z === 'armL' || z === 'armR') { const i = z === 'armR' ? 1 : 0; P['sh' + i] -= 0.9 * f; P['shz' + i] += ext(i, 0.6 * f); } else if (z === 'legL' || z === 'legR') { const i = z === 'legR' ? 1 : 0; P['kn' + i] -= 0.8 * f; P.hy -= 0.08 * f; } else { P.sx += 0.45 * f; P.hpz += 0.08 * f; }
+      }
+      // ---- follow the targets through smoothing (strikes snap faster) ----
+      const rate = Math.min(1, dt * (o.atk >= 0 ? 22 : 12));
+      for (const key in P) C[key] = C[key] === undefined ? P[key] : C[key] + (P[key] - C[key]) * rate;
+      hips.rotation.order = 'XYZ'; hips.position.set(0, C.hy, C.hpz); hips.rotation.set(C.hx, C.hyaw, C.hz);
+      spine.rotation.set(C.sx, C.sy, C.sz); neck.rotation.set(C.nx, 0, 0); head.rotation.set(C.hdx, C.hdy, C.hdz); jaw.rotation.x = C.jaw;
+      for (let i = 0; i < 2; i++) { sh[i].rotation.set(C['sh' + i], C['shy' + i], C['shz' + i]); el[i].rotation.x = C['el' + i]; hp[i].rotation.set(C['th' + i], 0, C['thz' + i]); kn[i].rotation.x = C['kn' + i]; ft[i].rotation.x = C['ft' + i]; }
+      root.visible = true;
+    },
+  };
+  return Z;
 }
 // ================= ZOMBIES: co-op wave survival (original take on the genre) =================
 // Host runs the horde (spawns, pathing, attacks, rounds); everyone else mirrors 10 Hz snapshots.
@@ -2489,13 +2700,12 @@ function zField(src) { // Dijkstra distances from src over the nav graph
 // ---------- zombies: puppets from a pool ----------
 function zAlloc(id) {
   let p = ZM.pool.pop();
-  if (!p) { p = makePuppet(4 + (ZM.nid % 4), '', { zombie: true }); p.tag.visible = false; p.root.traverse(o => { if (o.isMesh) o.castShadow = false; }); scene.add(p.root); }
-  for (const h of p.hitboxes) h.userData.zid = id;
-  p.root.visible = true; p.head.visible = true;
-  const z = { id, p, pos: new THREE.Vector3(), tgt: new THREE.Vector3(), yaw: 0, tyaw: 0, st: 0, t: 0, hp: 150, dead: false, deadT: 0, spd: 1.5, run: 0, atk: 0, cd: 0, cur: -1, next: -1, losT: 0, los: false, prog: 0, stuckT: 0, lp: new THREE.Vector3(), seen: performance.now(), vis: 0, hitFx: false, fly: null, spdNow: 0 };
+  if (!p) { p = makeZombie((ZM.nid * 3 + ZM.pool.length) % ZVAR.length); scene.add(p.root); }
+  p.reset(); for (const h of p.allHit) h.userData.zid = id;
+  const z = { id, p, pos: new THREE.Vector3(), tgt: new THREE.Vector3(), yaw: 0, tyaw: 0, st: 0, t: 0, hp: 150, dead: false, deadT: 0, spd: 1.5, run: 0, atk: 0, cd: 0, cur: -1, next: -1, losT: 0, los: false, prog: 0, stuckT: 0, lp: new THREE.Vector3(), seen: performance.now(), vis: 0, hitFx: null, fly: null, spdNow: 0, crawl: false, lhp: {}, av: 0, st3t: 0, mask: 0 };
   ZM.zs.set(id, z); return z;
 }
-function zRelease(z) { z.p.root.visible = false; z.p.root.position.set(0, -50, 0); for (const h of z.p.hitboxes) delete h.userData.zid; ZM.zs.delete(z.id); ZM.pool.push(z.p); }
+function zRelease(z) { z.p.root.visible = false; z.p.root.position.set(0, -50, 0); for (const h of z.p.allHit) delete h.userData.zid; ZM.zs.delete(z.id); ZM.pool.push(z.p); }
 const zHP = r => r < 10 ? 150 + 100 * (r - 1) : Math.round(950 * Math.pow(1.1, r - 9));
 const zCount = (r, n) => Math.round((r < 5 ? [6, 8, 13, 18][r - 1] : 24 + (r - 5) * 3) * (1 + 0.5 * (n - 1)));
 function zTargets() { const t = []; if (!me.dead) t.push({ id: myId, pos: me.pos }); for (const pl of players.values()) if (!pl.bot && !pl.dead && pl.p.root.position.y > -20) t.push({ id: pl.id, pos: pl.p.root.position }); return t; }
@@ -2509,20 +2719,32 @@ function zSpawn() {
   const T = zTargets(); let tot = 0; const w = ZM.pens.map(pen => { let d = 99; for (const t of T) d = Math.min(d, pen.out.distanceTo(t.pos)); const v = 1 / Math.pow(1 + d / 10, 2); tot += v; return v; });
   let r = Math.random() * tot, pen = ZM.pens[0]; for (let k = 0; k < w.length; k++) { r -= w[k]; if (r <= 0) { pen = ZM.pens[k]; break; } }
   const z = zAlloc(ZM.nid++); z.pen = pen; z.pos.copy(pen.rise).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.4)); z.tgt.copy(z.pos);
-  z.yaw = z.tyaw = Math.atan2(-pen.dir.x, -pen.dir.z); z.hp = zHP(ZM.round);
+  z.yaw = z.tyaw = Math.atan2(-pen.dir.x, -pen.dir.z); z.hp = zHP(ZM.round); for (const l of ZLIMBS) z.lhp[l] = Math.max(45, z.hp * 0.33);
   const R = ZM.round, roll = Math.random();
   z.run = R >= 5 && roll < Math.min(0.7, 0.2 + (R - 5) * 0.1) ? 2 : R >= 3 && roll < 0.6 ? 1 : 0;
   z.spd = [1.45 + Math.random() * 0.3, 2.9 + Math.random() * 0.4, 5.0 + Math.random() * 0.5][z.run];
   ZM.toSpawn--;
 }
-function zHostDamage(i, d, head, gun, by) {
+function zHostDamage(i, d, head, gun, by, limb) {
   const z = ZM.zs.get(i); if (!z || z.dead) return;
-  z.hp -= d; z.hitFx = true;
-  if (z.hp <= 0) zcast({ t: 'zk', i, k: by, h: head ? 1 : 0, g: gun });
+  z.hp -= d;
+  const free = () => ZLIMBS.filter(l => !z.p.lost.has(l));
+  if (z.hp <= 0) { // the killing blow can take a limb with it; explosives tear off one or two
+    const l = []; if (limb && !z.p.lost.has(limb) && d >= (z.lhp[limb] || 0) * 0.6) l.push(limb);
+    const n = gun === 'gale' ? 2 : (gun === 'popper' || gun === 'coil') && Math.random() < 0.6 ? 1 : 0;
+    for (let k = 0; k < n; k++) { const f = free().filter(x => !l.includes(x)); if (f.length) l.push(f[(Math.random() * f.length) | 0]); }
+    zcast({ t: 'zk', i, k: by, h: head ? 1 : 0, g: gun, l }); return;
+  }
+  if (limb && !z.p.lost.has(limb)) { z.lhp[limb] -= d; if (z.lhp[limb] <= 0) zcast({ t: 'zlimb', i, l: limb, k: by }); }
+}
+function zLoseLimb(z, l, kp, force = 1) {
+  const dir = kp ? new THREE.Vector3(z.pos.x - kp.x, 0, z.pos.z - kp.z).normalize() : null;
+  z.p.detach(l, dir, force); z.mask = ZLIMBS.reduce((m, x, i) => m | (z.p.lost.has(x) ? 1 << i : 0), 0);
+  if (l === 'legL' || l === 'legR') { if (!z.crawl) { z.crawl = true; if (isHost) { z.spd = 0.75 + Math.random() * 0.35; z.run = 0; } } }
 }
 function zHostMsg(m) {
   if (!ZM.on) return;
-  if (m.t === 'zh') zHostDamage(m.i, m.d, !!m.h, m.g, m.f);
+  if (m.t === 'zh') zHostDamage(m.i, m.d, !!m.h, m.g, m.f, m.l);
   else if (m.t === 'zrep') { const pen = ZM.pens[m.i]; if (pen && pen.n < 6) zcast({ t: 'zpl', i: m.i, n: pen.n + 1 }); }
   else if (m.t === 'zbox') {
     const B = ZM.box; if (B.st !== 'idle') { if (m.f !== myId) sendU(m.f, { t: 'zrefund', c: 950 }); else me.zpts += 950; return; }
@@ -2568,7 +2790,7 @@ function zSim(dt) {
         const dx = tg.pos.x - z.pos.x, dz = tg.pos.z - z.pos.z, dy = tg.pos.y - z.pos.y, d = Math.hypot(dx, dz);
         if (d < 1.25 && Math.abs(dy) < 1.2) { // swipe: wind up, then connect if still close
           z.tyaw = Math.atan2(-dx, -dz);
-          if (z.cd <= 0) { z.cd = 1.3; z.atk = 0.8; z.hitAt = 0.4; z.victim = tg.id; zcast({ t: 'zsw', i: z.id }); }
+          if (z.cd <= 0) { const L = z.p.lost; z.av = z.crawl || (L.has('armL') && L.has('armR')) ? 3 : L.has('armL') ? 2 : L.has('armR') ? 1 : [0, 1, 2, 1, 2][(Math.random() * 5) | 0]; z.cd = 1.3; z.atk = 0.8; z.hitAt = 0.4; z.victim = tg.id; zcast({ t: 'zsw', i: z.id, v: z.av }); }
         } else {
           z.losT -= dt;
           if (z.losT <= 0) { z.losT = 0.25 + Math.random() * 0.2; zV2.copy(tg.pos); z.los = Math.abs(dy) < 0.7 && d < 16 && zClear(z.pos, zV2, 0.45) && zClear(z.pos, zV2, 1.3); }
@@ -2598,7 +2820,7 @@ function zSim(dt) {
   const arr = [...ZM.zs.values()].filter(z => !z.dead && z.st >= 4);
   for (let i = 0; i < arr.length; i++) for (let j = i + 1; j < arr.length; j++) { const a = arr[i], b = arr[j]; const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz); if (d < 0.62 && d > 1e-4 && Math.abs(a.pos.y - b.pos.y) < 1) { const push = (0.62 - d) * 0.5; a.pos.x -= dx / d * push; a.pos.z -= dz / d * push; b.pos.x += dx / d * push; b.pos.z += dz / d * push; } }
   ZM.snapT -= dt;
-  if (ZM.snapT <= 0 && !solo) { ZM.snapT = 0.1; const z = []; for (const q of ZM.zs.values()) if (!q.dead) z.push([q.id, +q.pos.x.toFixed(2), +q.pos.y.toFixed(2), +q.pos.z.toFixed(2), +q.tyaw.toFixed(2), q.st === 0 ? 0 : 4, q.atk > 0 ? 1 : 0, q.run, +q.spdNow.toFixed(1)]); broadcast({ t: 'zs', z, r: ZM.round, p: ZM.pens.map(p => p.n).join(''), d: ZM.doors.map(d => d.open ? 1 : 0).join(''), b: ZM.spot }); }
+  if (ZM.snapT <= 0 && !solo) { ZM.snapT = 0.1; const z = []; for (const q of ZM.zs.values()) if (!q.dead) z.push([q.id, +q.pos.x.toFixed(2), +q.pos.y.toFixed(2), +q.pos.z.toFixed(2), +q.tyaw.toFixed(2), q.st, q.atk > 0 ? 1 : 0, q.run, +q.spdNow.toFixed(1), q.mask]); broadcast({ t: 'zs', z, r: ZM.round, p: ZM.pens.map(p => p.n).join(''), d: ZM.doors.map(d => d.open ? 1 : 0).join(''), b: ZM.spot }); }
 }
 
 // ---------- everyone: messages ----------
@@ -2613,15 +2835,17 @@ function zOn(m) {
       if (m.p) ZM.pens.forEach((pen, i) => { const n = +m.p[i]; if (n !== pen.n) zSetPlanks(pen, n, n < pen.n); });
       if (m.d) ZM.doors.forEach((d, i) => { if (m.d[i] === '1' && !d.open) zOpenDoor(i, m.f); });
       if (m.b !== undefined && m.b !== ZM.spot && ZM.box.st === 'idle') zPlaceBox(m.b);
-      for (const e of m.z) { let z = ZM.zs.get(e[0]); if (!z) { z = zAlloc(e[0]); z.pos.set(e[1], e[2], e[3]); z.yaw = e[4]; z.st = e[5]; z.t = 0; } if (z.dead) continue; z.tgt.set(e[1], e[2], e[3]); z.tyaw = e[4]; if (z.st === 0 && e[5] === 4) z.st = 4; z.netAtk = e[6]; z.run = e[7]; z.spdNow = e[8]; z.seen = now; }
+      for (const e of m.z) { let z = ZM.zs.get(e[0]); if (!z) { z = zAlloc(e[0]); z.pos.set(e[1], e[2], e[3]); z.yaw = e[4]; z.st = e[5]; z.t = 0; } if (z.dead) continue; z.tgt.set(e[1], e[2], e[3]); z.tyaw = e[4]; z.st = e[5]; z.run = e[7]; z.spdNow = e[8]; z.seen = now; if (e[9] && e[9] !== z.mask) ZLIMBS.forEach((l, i) => { if (e[9] & (1 << i) && !z.p.lost.has(l)) zLoseLimb(z, l, null, 0.5); }); }
       for (const z of ZM.zs.values()) if (!z.dead && now - z.seen > 1500) zRelease(z);
       break;
     }
-    case 'zsw': { const z = ZM.zs.get(m.i); if (z) { z.atk = 0.8; zSnd('swipe', zVol(z.pos)); } break; }
+    case 'zsw': { const z = ZM.zs.get(m.i); if (z) { z.atk = 0.8; z.av = m.v | 0; zSnd('swipe', zVol(z.pos)); } break; }
+    case 'zlimb': { const z = ZM.zs.get(m.i); if (!z || z.dead) return; const kp = m.k === myId ? me.pos : players.get(m.k)?.p.root.position; zLoseLimb(z, m.l, kp, 1.2); squelch(zVol(z.pos) * 0.7); if (m.k === myId) { me.zpts += 20; feed(m.l.startsWith('leg') ? 'Leg off! It\'s crawling now (+20)' : 'Arm off! (+20)'); updateHud(); } break; }
     case 'zk': {
       const z = ZM.zs.get(m.i); if (!z || z.dead) return; z.dead = true; z.deadT = 0; ZM.killed = (ZM.killed || 0) + 1;
       const kp = m.k === myId ? me.pos : players.get(m.k)?.p.root.position || z.pos;
       const dx = z.pos.x - kp.x, dz = z.pos.z - kp.z, L = Math.hypot(dx, dz) || 1;
+      for (const l of m.l || []) zLoseLimb(z, l, kp, m.g === 'gale' ? 2.5 : 1.5);
       if (m.g === 'gale') { z.p.setDeathDir(dx, dz, 3); z.fly = new THREE.Vector3(dx / L * 14, 7, dz / L * 14); }
       else if (m.h && m.g !== 'popper') headBurst({ p: z.p }, kp); else z.p.setDeathDir(dx, dz, m.g === 'coil' || m.g === 'popper' ? 2 : 1);
       if (m.g === 'coil') sparks(z.pos.clone().setY(z.pos.y + 1.2), 0x7fd4ff, 10); if (m.g === 'popper') sparks(z.pos.clone().setY(z.pos.y + 1.1), 0x7dff6a, 10);
@@ -2736,10 +2960,10 @@ function zKnife() {
   for (const z of ZM.zs.values()) { if (z.dead || z.st === 0) continue; const dx = z.pos.x - me.pos.x, dz = z.pos.z - me.pos.z, d = Math.hypot(dx, dz); if (d < bd && Math.abs(z.pos.y - me.pos.y) < 1.3 && (dx * fx + dz * fz) / (d || 1) > 0.45) { bd = d; best = z; } }
   if (best) { hitMarker(false); zHitLocal(best.id, 150, false, 'knife'); sparks(best.pos.clone().setY(best.pos.y + 1.2), 0x6a1010, 6); }
 }
-function zHitLocal(id, dmg, head, gun) {
+function zHitLocal(id, dmg, head, gun, limb) {
   const z = ZM.zs.get(id); if (!z || z.dead) return;
-  me.zpts += 10; z.hitFx = true; updateHud();
-  if (isHost) zHostDamage(id, dmg, head, gun, myId); else net({ t: 'zh', i: id, d: dmg, h: head ? 1 : 0, g: gun });
+  me.zpts += 10; z.hitFx = limb || (head ? 'head' : 'body'); updateHud();
+  if (isHost) zHostDamage(id, dmg, head, gun, myId, limb); else net({ t: 'zh', i: id, d: dmg, h: head ? 1 : 0, g: gun, l: limb });
 }
 function zMuzzle() { const vg = vGun(curId()); vg.add(flash); flash.position.copy(vg.userData.muzzle); flash.updateMatrixWorld(true); const p = new THREE.Vector3(); flash.getWorldPosition(p); return p; }
 // popper and gale are handled here; returns true when it took the shot
@@ -2779,7 +3003,7 @@ function zBolt(a, b, color = 0x8fd8ff) { // jagged lightning between two points
   const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color, transparent: true })); scene.add(l); fxList.push({ o: l, t: 0.25, max: 0.25 });
 }
 function zCoilBlast(end, victim, w) {
-  const hitIds = new Set(); if (victim && victim.startsWith && victim.startsWith('z:')) hitIds.add(+victim.slice(2));
+  const hitIds = new Set(); if (victim && victim.startsWith && victim.startsWith('z:')) hitIds.add(+victim.split(':')[1]);
   const chain = [];
   for (const z of ZM.zs.values()) { if (z.dead || !z.st || hitIds.has(z.id)) continue; const c = z.pos.clone().setY(z.pos.y + 1.1), d = c.distanceTo(end); if (d < 3) { hitIds.add(z.id); zHitLocal(z.id, Math.round(w.dmg.body * 0.7), false, 'coil'); } }
   const cand = [...ZM.zs.values()].filter(z => !z.dead && z.st && !hitIds.has(z.id)).map(z => [z, z.pos.distanceTo(end)]).filter(e => e[1] < 9).sort((a, b) => a[1] - b[1]).slice(0, 3);
@@ -2835,10 +3059,10 @@ function zUpdate(dt, t) {
     z.t2 = (z.t2 || 0) + dt; const rise = z.st === 0 ? Math.min(1, z.t2 / 1.5) : 1;
     const r = z.p.root; r.position.set(z.pos.x, z.pos.y - (1 - rise) * 1.7, z.pos.z); r.rotation.y = z.yaw;
     if (z.st === 0 && Math.random() < dt * 8) part(z.pos.clone().setY(0.1), 0.06, 0.18, 0.6, 0x3b2e22, false, new THREE.Vector3((Math.random() - 0.5) * 2, 2.5, (Math.random() - 0.5) * 2), 1, 9);
-    const atk = isHost ? z.atk > 0 || z.st === 2 && z.atk > 0 : z.atk > 0 || z.netAtk;
     if (!isHost) z.atk = Math.max(0, z.atk - dt);
-    z.p.animate(dt, z.dead ? 0 : z.spdNow, t + z.id, { zombie: true, attack: atk, fwd: 1, side: 0, dead: z.dead, deadT: z.deadT, hit: z.hitFx, sprint: z.run === 2 && z.spdNow > 4 });
-    z.hitFx = false;
+    z.st3t = z.st === 3 ? (z.st3t || 0) + dt : 0;
+    z.p.animate(dt, { t: t + z.id * 1.7, spd: z.dead ? 0 : z.spdNow, run: z.run, st: z.st, atk: z.atk > 0 && z.st >= 4 ? 1 - z.atk / 0.8 : -1, av: z.av, dead: z.dead, deadT: z.deadT, hit: z.hitFx, crawl: z.crawl, rise: Math.min(1, z.t2 / 1.5), climb: Math.min(1, z.st3t / 0.95) });
+    z.hitFx = null;
   }
   // groans from whoever is closest
   ZM.groanT -= dt; if (ZM.groanT <= 0) { ZM.groanT = 0.7 + Math.random() * 1.6; let c = null, cd = 30; for (const z of ZM.zs.values()) if (!z.dead) { const d = z.pos.distanceTo(me.pos); if (d < cd && Math.random() < 0.6) { cd = d; c = z; } } if (c) zSnd('groan', zVol(c.pos) * (c.run === 2 ? 1.3 : 1)); }
@@ -3126,8 +3350,6 @@ if (texPending === 0) lightingReady(); else texReady.push(lightingReady);
 if (!HIQ) $('bGfx').style.display = 'none';
 $('bGfx').textContent = gfx === 'ultra' ? 'GFX ULTRA' : 'GFX HIGH';
 $('bGfx').onclick = () => { setGfx(gfx === 'ultra' ? 'high' : 'ultra'); feed(gfx === 'ultra' ? 'ULTRA: ray-marched screen-space reflections on floors, glass and water' : 'HIGH graphics'); };
-$('bGore').onclick = () => { setGore(!goreOn); $('bGore').style.opacity = goreOn ? 1 : 0.45; feed(goreOn ? 'Cartoon gore ON' : 'Cartoon gore OFF'); };
-$('bGore').style.opacity = goreOn ? 1 : 0.45;
 // ================= loop =================
 // reload choreography per weapon type: tilt, mag out, new mag in, charge (bolt / cylinder / tube for the others)
 const _rp = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0 };
